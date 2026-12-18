@@ -1,0 +1,109 @@
+import { distance, transit } from './engine/galaxy'
+import { emptyDecisions } from './engine/decisions'
+import type { Game } from './engine/simulation'
+export type Slot = 'auto' | 'manual'
+let db: Promise<IDBDatabase> | undefined
+
+function connect() {
+  return (db ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('silent-cosmos', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('journeys')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => resolve(request.result)
+  }))
+}
+
+export async function save(slot: Slot, game: Game) {
+  const database = await connect()
+  return new Promise<void>((resolve, reject) => {
+    const tx = database.transaction('journeys', 'readwrite')
+    tx.objectStore('journeys').put(game, slot)
+    tx.oncomplete = () => resolve()
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
+// Legacy relays had no signature. Reconstruct only documented capital replies,
+// using the original transmission date and the light travel delay.
+function restoreDelegates(g: Omit<Game, 'version'>) {
+  g.delegates = {}
+  for (const { id, trait } of g.aliens) {
+    const star = g.stars[id]
+    const years = new Set(
+      g.world.history
+        .filter((e) => e.text === star.name + '收到人类的历史信号，选择回应。')
+        .map((e) => e.year),
+    )
+    for (const p of g.queue) {
+      if (p.kind === 'reply' && p.from === id && years.has(p.sent)) p.signature = trait
+    }
+    if (!g.contacts.includes(id)) continue
+    const latest = g.log.find((e) => e.target === id && e.text.startsWith(star.name + '确认收到我们的信号。'))
+    if (!latest) continue
+    const sent = latest.year - transit(distance(star, g.stars[0]))
+    if (years.has(sent)) g.delegates[id] = { trait, sent }
+  }
+}
+
+export async function load(slot: Slot) {
+  const database = await connect()
+  return new Promise<Game | undefined>((resolve, reject) => {
+    const req = database.transaction('journeys').objectStore('journeys').get(slot)
+    req.onerror = () => reject(req.error)
+    req.onsuccess = () => {
+      const g = req.result
+      if (g?.version === 1 || g?.version === 2) {
+        const old = g.version === 2 ? g.decisions : null
+        g.decisions = emptyDecisions(g.seed, g.year)
+        if (old) {
+          g.decisions.current = old.current
+          g.decisions.followup = old.followup
+          const recent = old.current ?? old.followup?.id
+          if (recent != null) {
+            g.decisions.recent = [recent]
+            g.decisions.nextYear = g.year + 30
+          }
+        }
+        g.version = 3
+      }
+      if (g?.version === 3) {
+        try {
+          restoreDelegates(g)
+          g.version = 4
+        } catch {
+          reject(Error('无法迁移存档'))
+          return
+        }
+      }
+      if (g?.version === 4 && g.world && Array.isArray(g.log)) {
+        // Only delivered reports can restore past scans and incoming fleet alerts.
+        const reports: Game['log'] = g.log
+        const scans = [
+          ...new Set(reports.flatMap((e) => (e.target && e.text.includes('探测数据传回') ? [e.target] : []))),
+        ]
+        const warnings = reports.flatMap((e) => {
+          const year = Number(e.text.match(/方向发现来袭舰队！预计 (\d+) 年抵达/)?.[1])
+          if (!e.target || !(year > g.year)) return []
+          return [{ from: e.target, due: year, tech: g.known?.[e.target]?.tech ?? 0 }]
+        })
+        Object.assign(g.world, { relics: [], sketches: {}, scans, beacon: 0, warnings, tidePlan: null })
+        g.version = 5
+      }
+      if (
+        g &&
+        (g.version !== 5 ||
+          !Array.isArray(g.world?.relics) ||
+          !g.world.sketches ||
+          !Array.isArray(g.world.warnings) ||
+          !Array.isArray(g.world.scans) ||
+          !g.delegates ||
+          !g.decisions ||
+          g.stars?.length !== 100 ||
+          !g.human ||
+          !g.known)
+      )
+        reject(Error('无法识别存档'))
+      else resolve(g)
+    }
+  })
+}

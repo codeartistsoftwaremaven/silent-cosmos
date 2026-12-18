@@ -1,0 +1,238 @@
+import { restore, ignite, plot, type Sketch, type Solution } from './engine/relics'
+import { prepare, type Deployment } from './engine/defense'
+import { resolveDecision } from './engine/decisions'
+import { decodeManual } from './engine/receiver'
+import { projectBlock, projects, develop, project, type Project } from './engine/campaign'
+import { create } from 'zustand'
+import {
+  blocked,
+  advance,
+  untilEvent,
+  createGame,
+  decide,
+  issue,
+  type Game,
+  type Order,
+  visible,
+  type PublicGame,
+} from './engine/simulation'
+import { load, save, type Slot } from './storage'
+import { sound } from './audio'
+
+type Overlay =
+  | 'setup'
+  | 'settings'
+  | 'about'
+  | 'pause'
+  | 'archives'
+  | 'log'
+  | 'help'
+  | 'signal'
+  | 'replay'
+  | 'system'
+  | 'decision'
+  | 'tune'
+  | 'council'
+  | 'contact'
+  | 'relic'
+  | 'defense'
+  | null
+export type Panel = 'star' | 'civil' | 'research' | 'intel' | 'fleet' | 'diplo' | null
+type Slots = Partial<Record<Slot, Game>>
+type Store = {
+  game?: PublicGame
+  slots: Slots
+  selected: number
+  focus: number
+  quick: boolean
+  decision: (index: number) => void
+  tune: (frequency: number, phase: number) => void
+  recover: (solution: Solution) => void
+  sketch: (draft: Sketch) => void
+  deploy: (choice: Deployment) => void
+  ignite: () => void
+  pick: (id: number | null) => void
+  panel: Panel
+  modal: Overlay
+  quality: number
+  volume: number
+  message: string
+  storageError: boolean
+  build: (key: Project) => void
+  research: (i: number) => void
+  start: (seed: number, full: boolean) => void
+  resume: (slot: Slot) => void
+  can: (k: Order | Project) => string | undefined
+  manual: () => Promise<void>
+  choose: (order: 'signal' | 'probe' | 'ignore') => void
+  command: (order: Order) => void
+  next: () => void
+  skip: () => void
+  select: (id: number, center?: boolean) => void
+  tab: (p: Panel) => void
+  open: (m: Overlay) => void
+  home: () => void
+  settings: (volume: number, quality: number) => void
+}
+function pref(key: string, fallback: number, limit: number) {
+  try {
+    const n = Number(localStorage.getItem('cosmos.' + key) ?? fallback)
+    return Number.isInteger(n) && n >= 0 && n <= limit ? n : fallback
+  } catch {
+    return fallback
+  }
+}
+let state: Game | undefined
+let timeout: number
+export const useGame = create<Store>((set, get) => {
+  const notice = (message: string) => {
+    set({ message })
+    clearTimeout(timeout)
+    timeout = window.setTimeout(() => set({ message: '' }), 2900)
+  }
+  const persist = async (slot: Slot, g: Game) => {
+    try {
+      await save(slot, g)
+      set((s) => ({ slots: { ...s.slots, [slot]: g } }))
+      if (slot === 'manual') notice('已保存至手动存档')
+    } catch {
+      set({ storageError: true })
+      notice('存档失败，请检查浏览器存储权限')
+    }
+  }
+  function show(g: Game, reset = false, keep: Overlay = null) {
+    if (!reset && g === state) return
+    const old = state
+    state = g
+    const last = g.log[0]
+    if (!keep && !reset && !g.ending && old) {
+      if ((g.year === old.year || last.level !== 'info') && !last.text.startsWith('收到临时提案')) {
+        notice(last.text)
+      } else if (get().message && !get().storageError) set({ message: '' })
+    }
+    set({
+      quick: false,
+      game: visible(g),
+      modal: g.first ? 'signal' : keep,
+      ...(reset ? { selected: 1, panel: 'star' as const, focus: 0 } : {}),
+    })
+    void persist('auto', g)
+  }
+  return {
+    slots: {},
+    quick: false,
+    sketch: (draft) => {
+      if (state) show(plot(state, draft), false, 'relic')
+    },
+    recover: (solution) => {
+      if (state) show(restore(state, solution), false, 'relic')
+    },
+    deploy: (choice) => {
+      if (state) show(prepare(state, choice), false, 'defense')
+    },
+    ignite: () => {
+      if (state) show(ignite(state))
+    },
+    decision: (index) => {
+      if (state) show(resolveDecision(state, index))
+    },
+    tune: (frequency, phase) => {
+      if (state) show(decodeManual(state, frequency, phase))
+    },
+    pick: (id) => {
+      if (id === null) {
+        set({ quick: false })
+        return
+      }
+      set((s) => ({
+        selected: id,
+        quick: true,
+        message: '',
+        panel:
+          s.panel === 'fleet' || s.panel === 'diplo'
+            ? s.panel
+            : window.innerWidth <= 860
+              ? null
+              : s.panel
+                ? 'star'
+                : null,
+      }))
+    },
+    message: '',
+    storageError: false,
+    selected: 1,
+    focus: 0,
+    panel: 'star',
+    modal: null,
+    quality: pref('quality', 1, 2),
+    volume: pref('volume', 32, 100),
+    can: (k) =>
+      state &&
+      (k in projects
+        ? projectBlock(state, k as Project, get().selected)
+        : blocked(state, k as Order, get().selected)),
+    build: (key) => {
+      if (state) show(project(state, key, get().selected))
+    },
+    research: (i) => {
+      if (state) show(develop(state, i))
+    },
+    start: (seed, full) => show(createGame(seed, full), true),
+    resume: (slot) => {
+      const g = get().slots[slot]
+      if (g) show(g, true)
+    },
+    manual: async () => {
+      if (state) await persist('manual', state)
+    },
+    choose: (choice) => {
+      if (state) show(decide(state, choice))
+    },
+    command: (order) => {
+      if (state) show(issue(state, order, get().selected))
+    },
+    skip: () => {
+      if (!state) return
+      if (state.decisions.current !== null) {
+        set({ quick: false, modal: 'decision' })
+        return
+      }
+      show(untilEvent(state))
+    },
+    next: () => {
+      if (state) show(advance(state))
+    },
+    select: (id, center = false) =>
+      set((s) => ({
+        quick: false,
+        selected: id,
+        panel: 'star',
+        modal: null,
+        focus: s.focus + Number(center),
+      })),
+    tab: (panel) => set({ panel, quick: false }),
+    open: (modal) => set({ modal, quick: false, message: '' }),
+    home: () => {
+      state = undefined
+      set({ game: undefined, modal: null, message: '', quick: false })
+    },
+    settings: (volume, quality) => {
+      set({ quality, volume })
+      sound(volume)
+      try {
+        localStorage.setItem('cosmos.volume', String(volume))
+        localStorage.setItem('cosmos.quality', String(quality))
+      } catch {
+        /* session only */
+      }
+    },
+  }
+})
+export async function initialize() {
+  try {
+    const [auto, manual] = await Promise.all([load('auto'), load('manual')])
+    if (!state) useGame.setState({ slots: { auto, manual } })
+  } catch {
+    useGame.setState({ storageError: true })
+  }
+}

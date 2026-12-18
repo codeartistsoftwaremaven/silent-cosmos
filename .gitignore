@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.work/
+playwright-report/
+test-results/
+release/
+connect-server.cmd
+
+*.log
+.env*
+

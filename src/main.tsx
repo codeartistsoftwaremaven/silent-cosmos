@@ -1,0 +1,562 @@
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronsRight,
+  CircleHelp,
+  History,
+  Maximize,
+  Minimize,
+  Play,
+  Radio,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Settings,
+  Telescope,
+  Volume2,
+  VolumeX,
+  X,
+  Orbit,
+  House,
+  Satellite,
+  RadioTower,
+} from 'lucide-react'
+import { initialize, useGame } from './store'
+import { Space } from './renderer/Space'
+import { sound } from './audio'
+import { endings } from './engine/simulation'
+import { spectra } from './engine/galaxy'
+import { Hud } from './Hud'
+import { Decision, Tuner } from './Interactions'
+import './style.css'
+import './interactions.css'
+import { FirstBrief, Council, ReplayLeaders } from './Council'
+import './council.css'
+import { Relics, Defense } from './Frontier'
+import './frontier.css'
+
+const freshSeed = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
+function Tools() {
+  const { volume, quality, settings } = useGame()
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const changed = () => setFull(!!document.fullscreenElement)
+    changed()
+    document.addEventListener('fullscreenchange', changed)
+    return () => document.removeEventListener('fullscreenchange', changed)
+  }, [])
+  return (
+    <div className="tools">
+      <button title={volume ? '静音' : '开启声音'} onClick={() => settings(volume ? 0 : 32, quality)}>
+        {volume ? <Volume2 /> : <VolumeX />}
+      </button>
+      {document.fullscreenEnabled && (
+        <button
+          title={full ? '退出全屏' : '全屏'}
+          onClick={() => (full ? document.exitFullscreen() : document.documentElement.requestFullscreen())}
+        >
+          {full ? <Minimize /> : <Maximize />}
+        </button>
+      )}
+    </div>
+  )
+}
+function Wave() {
+  return (
+    <span className="wave">
+      {Array.from({ length: 45 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            height: 2 + Math.sin(i * 0.82) ** 2 * (4 + 18 * Math.sin(i * 0.13) ** 8),
+            animationDelay: i * -0.3 + 's',
+          }}
+        />
+      ))}
+    </span>
+  )
+}
+function Menu() {
+  const { open, slots } = useGame()
+  return (
+    <main className="landing">
+      <Tools />
+      <div className="launch">
+        <div className="titlemark">
+          <span />
+          <img src="./mark.svg" alt="" />
+          <span />
+        </div>
+        <h1>寂静星海</h1>
+        <div className="subtitle">SILENT COSMOS</div>
+        <nav>
+          <button className="primary" onClick={() => open('setup')}>
+            <Play />
+            新的旅程
+            <ChevronsRight />
+          </button>
+          <button onClick={() => open('archives')} disabled={!slots.auto && !slots.manual}>
+            <History />
+            继续游戏
+            <ChevronsRight />
+          </button>
+          <button onClick={() => open('settings')}>
+            <Settings />
+            游戏设置
+            <ChevronsRight />
+          </button>
+          <button onClick={() => open('about')}>
+            <CircleHelp />
+            关于游戏
+            <ChevronsRight />
+          </button>
+        </nav>
+      </div>
+      <div className="edition">
+        <b />
+        版本 1.4.0 <span /> 失落航标
+      </div>
+      <div className="frequency">
+        <Wave /> 1420.4 MHz
+      </div>
+    </main>
+  )
+}
+function Setup() {
+  const [seed, setSeed] = useState(freshSeed)
+  const [full, setFull] = useState(true)
+  const { start, slots } = useGame()
+  return (
+    <>
+      <p className="quote">
+        我们终于听见了宇宙的声音。
+        <br />
+        但我们是否应该让宇宙听见我们？
+      </p>
+      <div className="choices">
+        <button className={full ? 'active' : ''} onClick={() => setFull(true)}>
+          完整战役 · 60 回合
+        </button>
+        <button className={!full ? 'active' : ''} onClick={() => setFull(false)}>
+          初次接触 · 30 回合
+        </button>
+      </div>
+      <p>
+        {full
+          ? '复原失落航标、建立同盟或飞升。每百年一次的辐射潮将考验你的防线。'
+          : '精简试玩。专注观测与通信，让人类延续到 2700 年。'}
+      </p>
+      <label className="line">
+        星图种子
+        <input
+          inputMode="numeric"
+          aria-label="星图种子"
+          value={seed}
+          onChange={(e) => setSeed(e.target.value.replace(/\D/g, '').slice(0, 9))}
+        />
+        <button title="随机种子" onClick={() => setSeed(freshSeed())}>
+          <RefreshCw />
+        </button>
+      </label>
+      {slots.auto && <small>新旅程将替换自动存档，手动存档会保留。</small>}
+      <button className="wide" disabled={!seed} onClick={() => start(Number(seed), full)}>
+        进入星海 <ArrowRight />
+      </button>
+    </>
+  )
+}
+function SettingsView() {
+  const { volume, quality, settings } = useGame()
+  return (
+    <>
+      <label className="line">
+        主音量{' '}
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={volume}
+          onChange={(e) => settings(+e.target.value, quality)}
+        />
+        <em>{volume}%</em>
+      </label>
+      <h4>渲染画质</h4>
+      <div className="choices">
+        {['流畅', '均衡', '精细'].map((x, i) => (
+          <button key={x} onClick={() => settings(volume, i)} className={quality === i ? 'active' : ''}>
+            {x}
+          </button>
+        ))}
+      </div>
+      <p>画质会调整渲染分辨率、星尘密度与星图刷新率。更改即时生效。</p>
+    </>
+  )
+}
+function Signal() {
+  const { choose } = useGame()
+  return (
+    <>
+      <div className="signal-band">
+        <Radio />
+        <Wave />
+        <b>天苑四　/　50 光年</b>
+      </div>
+      <FirstBrief />
+      <button className="row" onClick={() => choose('signal')}>
+        <RadioTower />
+        回复信号 <small>12 能源 · 暴露 +24</small>
+      </button>
+      <button className="row" onClick={() => choose('probe')}>
+        <Satellite />
+        派遣探测器调查 <small>18 能源 · 25 物质</small>
+      </button>
+      <button className="row" onClick={() => choose('ignore')}>
+        <Telescope />
+        暂时忽略 <small>保留指令</small>
+      </button>
+    </>
+  )
+}
+function Archives() {
+  const { slots, resume } = useGame()
+  return (
+    <>
+      {(['auto', 'manual'] as const).map((key) => {
+        const g = slots[key]
+        return (
+          <button key={key} className="row" disabled={!g} onClick={() => resume(key)}>
+            <Save />
+            {key === 'auto' ? '自动存档' : '手动存档'}
+            <small>{g ? g.year + ' 年 · 星图 ' + g.seed : '空白'}</small>
+          </button>
+        )
+      })}
+      <p>读取后将从所选进度继续自动保存。存档仅保存在此浏览器、此网址下。</p>
+    </>
+  )
+}
+function Pause() {
+  const { open, manual, home } = useGame()
+  return (
+    <>
+      <button className="row" onClick={() => open(null)}>
+        <Play />
+        继续旅程
+      </button>
+      <button className="row" onClick={manual}>
+        <Save />
+        手动存档
+      </button>
+      <button className="row" onClick={() => open('archives')}>
+        <History />
+        读取存档
+      </button>
+      <button className="row" onClick={() => open('settings')}>
+        <Settings />
+        游戏设置
+      </button>
+      <button className="row" onClick={() => open('help')}>
+        <BookOpen />
+        航行手册
+      </button>
+      <button className="row" onClick={home}>
+        <House />
+        返回主菜单
+      </button>
+    </>
+  )
+}
+function SystemView() {
+  const { game, selected } = useGame()
+  const s = game!.stars[selected],
+    count = 3 + (s.id % 5)
+  return (
+    <>
+      <div className="system" style={{ color: spectra[s.type][1] }}>
+        <b />
+        {Array.from({ length: count }, (_, i) => (
+          <span
+            key={i}
+            style={{
+              width: ((i + 1) * 88) / count + '%',
+              animationDuration: 12 + i * 9 + 's',
+              animationDelay: -(i * 3 + s.id) + 's',
+            }}
+          >
+            <i />
+          </span>
+        ))}
+      </div>
+      <p>
+        {spectra[s.type][0]}　·　{count} 条模拟行星轨道　·　
+        {s.report?.richness ? '资源丰度 ' + s.report.richness + '%' : '资源尚未探明'}
+      </p>
+    </>
+  )
+}
+function ArchiveLog({ truth = false }: { truth?: boolean }) {
+  const { game, select } = useGame()
+  const g = game!
+  const [filter, setFilter] = useState<'全部' | '隐秘' | '人类'>('全部')
+  const history = g.replay?.history.filter(
+    (e) =>
+      filter === '全部' || (filter === '人类') === g.log.some((l) => l.year === e.year && l.text === e.text),
+  )
+  return (
+    <>
+      {truth && <ReplayLeaders g={g} />}
+      {truth && (
+        <div className="choices">
+          {(['全部', '隐秘', '人类'] as const).map((f) => (
+            <button key={f} className={filter === f ? 'active' : ''} onClick={() => setFilter(f)}>
+              {f === '全部' ? '完整历史' : f === '隐秘' ? '未曾获知' : '人类记录'}
+            </button>
+          ))}
+        </div>
+      )}
+      <section className="records">
+        {(truth ? history! : g.log).map((e, i) => {
+          const body = (
+            <>
+              <em>{e.year}</em>
+              <span className={e.level}>{e.text}</span>
+            </>
+          )
+          return !truth && e.target != null ? (
+            <button key={i} onClick={() => select(e.target!, true)}>
+              {body}
+              <ArrowRight />
+            </button>
+          ) : (
+            <div key={i}>{body}</div>
+          )
+        })}
+      </section>
+    </>
+  )
+}
+function Guide() {
+  const g = useGame((s) => s.game)!
+  return (
+    <>
+      <h4>时间与行动</h4>
+      <p>
+        每回合 10 年，最多执行两次指令，可直接推进。滚轮缩放，拖动平移，双击恒星查看轨道。空格推进，Esc
+        暂停。点击日志可定位事件。
+      </p>
+      <p>
+        点星体或名称，可就地下令。点空白处或按 Esc 取消。按 1 至 6 切换面板，按 H 回到母星。星图可双指缩放。
+      </p>
+      <p>
+        琥珀色临时提案通常间隔三至五回合，只在当回合有效，不占指令。高风险方案会列出成功率，二十年后揭晓结果，有些还会开启续篇。手动调谐让两条波形吻合后，可省去解析脉冲的能源与科研费用。
+      </p>
+      <p>下一事件会跳过空闲回合，遇到任务抵达、提案、警报或重要报告时停止，一次最多五回合。</p>
+      <h4>顾问与联络</h4>
+      <p>
+        左侧「顾问」可查看本回合建议。临时提案中点击不同头像可以对比理由，亮边标出当前顾问支持的方案。查看意见不会消耗指令。收到外星领袖回信后，在星系或顾问团内可阅读译文。旅程结束时，点击复盘中的人物即可查看完整档案。
+      </p>
+      <h4>遗迹与防线</h4>
+      <p>
+        按 R
+        打开遗迹。从蓝色起点出发，点击相邻格，按编号接通所有核心，再到达金色终点。点击已走过的格子可撤回。复原消耗一条指令，每章永久保留一件装置。观测站、探测器和侦察舰可以带回更多光谱。
+      </p>
+      <p>
+        按 D
+        进入防线。来袭警报送达后可拦截或疏散。完整战役中，提前二十年可以防护辐射潮或采集能量。每项预案只对指定的一次危机生效。
+      </p>
+      <h4>光速与暴露</h4>
+      <p>
+        青色虚线内是观测范围。信号每年传播 1 光年，探测器抵达后仍需回传数据。向天苑四发信，最快 100
+        年后完成接触。暴露越高越容易被截获，静默不能撤回信号。
+      </p>
+      <h4>生存与结局</h4>
+      <p>
+        能源不足会消耗稳定度。稳定度或人口归零，文明覆灭。存活至 {g.world.full ? 3000 : 2700}{' '}
+        年可达成寂静永存或群星回响。
+      </p>
+      {g.world.full && (
+        <>
+          <p>
+            复原四章遗迹、解析三段脉冲、建成两座观测站后，可以在遗迹档案中点燃长夜灯塔。保持广播一百年且守住母星，达成守灯人的结局。
+          </p>
+          <p>每百年有辐射潮。优先发展基础物理和文明工程，建造护卫舰。探明无人星系后可派采矿船和殖民舰。</p>
+          <p>
+            与三个文明结盟并维持三回合，消灭清除者与守望者，或完成全部科技、采能环、殖民或技术交换后启动终极工程，可提前获胜。
+          </p>
+          <p>
+            工程三级后建造方舟。母星陷落后可在舰队面板重建家园，或流浪百年并储备 120 能源。抵达 3000
+            年前需完成重建或自给。
+          </p>
+        </>
+      )}
+    </>
+  )
+}
+const titles = {
+  setup: '新的旅程',
+  relic: '失落航标',
+  defense: '行星防线',
+  settings: '游戏设置',
+  about: '关于游戏',
+  pause: '已暂停',
+  archives: '读取存档',
+  signal: '第一次来信',
+  decision: '临时提案',
+  council: '顾问团与星际联络',
+  contact: '顾问团与星际联络',
+  tune: '手动调谐',
+  log: '观测日志',
+  help: '航行手册',
+  replay: '宇宙复盘',
+  system: '恒星系',
+}
+function close() {
+  const { game, modal, open } = useGame.getState()
+  if (modal === 'signal') return
+  open(game && !game.ending && ['settings', 'archives'].includes(modal ?? '') ? 'pause' : null)
+}
+function Overlay() {
+  const { game, modal, open, selected, home } = useGame()
+  const end = game?.ending
+  if (!modal && !end) return null
+  const content = () => {
+    switch (modal) {
+      case 'relic':
+        return <Relics />
+      case 'defense':
+        return <Defense />
+      case 'setup':
+        return <Setup />
+      case 'settings':
+        return <SettingsView />
+      case 'archives':
+        return <Archives />
+      case 'pause':
+        return <Pause />
+      case 'signal':
+        return <Signal />
+      case 'council':
+      case 'contact':
+        return <Council />
+      case 'decision':
+        return <Decision />
+      case 'tune':
+        return <Tuner />
+      case 'system':
+        return <SystemView />
+      case 'help':
+        return <Guide />
+      case 'replay':
+        return <ArchiveLog truth />
+      case 'log':
+        return <ArchiveLog />
+      case 'about':
+        return (
+          <>
+            <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
+            <p>
+              版本 1.4.0　·　失落航标
+              <br />
+              实时渲染　Three.js　 /　 图标　Lucide
+              <br />
+              原创生成贴图　·　程序合成音效
+            </p>
+          </>
+        )
+      default:
+        return (
+          end && (
+            <>
+              <div className={'finale ' + end}>
+                <Orbit />
+              </div>
+              <p>{endings[end][1]}</p>
+              <p>
+                公元 {game.year} 年　·　双向接触 {game.contacts.length}　·　科技 {game.human.tech} 级
+              </p>
+              {game.world.relics.length > 0 && (
+                <p>
+                  复原遗迹 {game.world.relics.length} / 4　·　主动探测 {game.world.scans.length} 个星系
+                </p>
+              )}
+              <button className="row" onClick={() => open('replay')}>
+                <History />
+                查看宇宙复盘
+              </button>
+              <button className="row" onClick={home}>
+                <RotateCcw />
+                返回主菜单
+              </button>
+            </>
+          )
+        )
+    }
+  }
+  return (
+    <div
+      className="veil"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <article role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-screen={modal}>
+        <header>
+          <h2 id="dialog-title">
+            {modal === 'system' ? game!.stars[selected].name : modal ? titles[modal] : endings[end!][0]}
+          </h2>
+          {modal && modal !== 'signal' && (
+            <button title="关闭" onClick={close}>
+              <X />
+            </button>
+          )}
+        </header>
+        {content()}
+      </article>
+    </div>
+  )
+}
+function App() {
+  const { game, quality, message, storageError, modal } = useGame()
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const s = useGame.getState()
+      if (e.key === 'Escape') {
+        if (s.quick) s.pick(null)
+        else if (s.modal) close()
+        else if (s.game && !s.game.ending) s.open('pause')
+      }
+      if (s.game && !s.modal && !s.game.ending && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.code === 'KeyR') s.open('relic')
+        if (e.code === 'KeyD') s.open('defense')
+        if (e.code === 'KeyH') s.select(0, true)
+        const panel = (['star', 'civil', 'research', 'fleet', 'diplo', 'intel'] as const)[Number(e.key) - 1]
+        if (panel && (panel !== 'diplo' || s.game.world.full)) s.tab(panel)
+      }
+      if (e.code === 'Space' && s.game && !s.modal && !e.repeat && !(e.target instanceof HTMLInputElement)) {
+        e.preventDefault()
+        s.next()
+      }
+    }
+    const audio = () => sound(useGame.getState().volume, true)
+    window.addEventListener('keydown', key)
+    window.addEventListener('pointerdown', audio)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('pointerdown', audio)
+    }
+  }, [])
+  return (
+    <>
+      <Space menu={!game} quality={quality} seed={game?.seed ?? 2400} />
+      <div inert={!!modal || !!game?.ending}>{game ? <Hud game={game} /> : <Menu />}</div>
+      <Overlay />
+      {((message && (!game || modal)) || storageError) && (
+        <div role="status">{message || '存储不可用，本局无法保存'}</div>
+      )}
+    </>
+  )
+}
+void initialize()
+createRoot(document.getElementById('root')!).render(<App />)
