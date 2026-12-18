@@ -9,14 +9,6 @@
   box-shadow: inset 0 0 0 1px #bacfe12e;
   border-radius: 2px;
 }
-.middle nav .crew-entry {
-  color: #e4c396;
-}
-@media (min-width: 861px) and (max-height: 805px) {
-  .middle nav button {
-    padding: clamp(5px, calc(6vh - 36px), 11px) 0;
-  }
-}
 article[data-screen='signal'] {
   width: min(546px, 93vw);
 }

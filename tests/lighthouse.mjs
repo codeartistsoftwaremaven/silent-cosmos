@@ -16,7 +16,14 @@ try {
     if (m.type() === 'error') errors.push(m.text())
   })
   const btn = (name) => p.getByRole('button', { name, exact: typeof name === 'string' }).first()
-  const click = (name) => btn(name).click()
+  const click = async (name) => {
+    if (
+      ['文明', '科研', '舰队', '外交', '情报', '遗迹', '防线', '顾问', '日志'].includes(name) &&
+      !(await btn(name).isVisible())
+    )
+      await btn('全部操作').click()
+    await btn(name).click()
+  }
   const esc = () => p.keyboard.press('Escape')
   const shot = async (name) => {
     await p.waitForTimeout(600)

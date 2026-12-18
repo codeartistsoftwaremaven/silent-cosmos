@@ -5,7 +5,6 @@ import {
   Box,
   ChevronRight,
   Gem,
-  ShieldCheck,
   ShieldAlert,
   Sun,
   RadioTower,
@@ -26,16 +25,7 @@ import {
 import { useGame } from './store'
 import { Face } from './Council'
 import { type PublicGame } from './engine/simulation'
-import {
-  plans,
-  outlook,
-  urgent,
-  tideLoss,
-  attackLoss,
-  planBlock,
-  type Plan,
-  type Warning,
-} from './engine/defense'
+import { plans, outlook, tideLoss, attackLoss, planBlock, type Plan, type Warning } from './engine/defense'
 import {
   beaconBlock,
   beaconCost,
@@ -483,26 +473,5 @@ export function Defense() {
       })}
       <p>按现有防御与已收到的情报估算。升级科技、增建观测站或护卫舰会改变结果。预案确认后无法撤回。</p>
     </>
-  )
-}
-
-export function AlertStrip({ g }: { g: PublicGame }) {
-  const { open, quick } = useGame()
-  if (quick || (!urgent(g) && !g.world.beacon)) return null
-  const waves = outlook(g)
-  const wave = waves.find((w) => !w.plan && (w.from || w.due - g.year <= 20)) ?? waves[0]
-  if (urgent(g))
-    return (
-      <button className={'front-alert' + (wave.plan ? ' ready' : '')} onClick={() => open('defense')}>
-        {wave.plan ? <ShieldCheck /> : <ShieldAlert />}
-        {wave.from ? '舰队来袭' : '辐射潮'} · {wave.due - g.year} 年　{wave.plan ? '已部署' : '部署防线'}
-        <ChevronRight />
-      </button>
-    )
-  return (
-    <button className="front-alert ready" onClick={() => open('relic')}>
-      <RadioTower />
-      灯塔广播中 · 余 {g.world.beacon - g.year} 年<ChevronRight />
-    </button>
   )
 }

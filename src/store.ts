@@ -37,7 +37,7 @@ type Overlay =
   | 'relic'
   | 'defense'
   | null
-export type Panel = 'star' | 'civil' | 'research' | 'intel' | 'fleet' | 'diplo' | null
+export type Panel = 'bridge' | 'all' | 'star' | 'civil' | 'research' | 'intel' | 'fleet' | 'diplo' | null
 type Slots = Partial<Record<Slot, Game>>
 type Store = {
   game?: PublicGame
@@ -58,14 +58,14 @@ type Store = {
   volume: number
   message: string
   storageError: boolean
-  build: (key: Project) => void
+  build: (key: Project, target?: number) => void
   research: (i: number) => void
   start: (seed: number, full: boolean) => void
   resume: (slot: Slot) => void
-  can: (k: Order | Project) => string | undefined
+  can: (k: Order | Project, target?: number) => string | undefined
   manual: () => Promise<void>
   choose: (order: 'signal' | 'probe' | 'ignore') => void
-  command: (order: Order) => void
+  command: (order: Order, target?: number) => void
   next: () => void
   skip: () => void
   select: (id: number, center?: boolean) => void
@@ -114,7 +114,8 @@ export const useGame = create<Store>((set, get) => {
       quick: false,
       game: visible(g),
       modal: g.first ? 'signal' : keep,
-      ...(reset ? { selected: 1, panel: 'star' as const, focus: 0 } : {}),
+      ...(old && g.year !== old.year ? { panel: 'bridge' as const } : {}),
+      ...(reset ? { selected: 1, panel: 'bridge' as const, focus: 0 } : {}),
     })
     void persist('auto', g)
   }
@@ -141,38 +142,29 @@ export const useGame = create<Store>((set, get) => {
     },
     pick: (id) => {
       if (id === null) {
-        set({ quick: false })
+        if (get().quick) set({ quick: false, panel: 'bridge' })
         return
       }
       set((s) => ({
         selected: id,
         quick: true,
         message: '',
-        panel:
-          s.panel === 'fleet' || s.panel === 'diplo'
-            ? s.panel
-            : window.innerWidth <= 860
-              ? null
-              : s.panel
-                ? 'star'
-                : null,
+        panel: s.panel === 'fleet' || s.panel === 'diplo' ? s.panel : 'star',
       }))
     },
     message: '',
     storageError: false,
     selected: 1,
     focus: 0,
-    panel: 'star',
+    panel: 'bridge',
     modal: null,
     quality: pref('quality', 1, 2),
     volume: pref('volume', 32, 100),
-    can: (k) =>
+    can: (k, target = get().selected) =>
       state &&
-      (k in projects
-        ? projectBlock(state, k as Project, get().selected)
-        : blocked(state, k as Order, get().selected)),
-    build: (key) => {
-      if (state) show(project(state, key, get().selected))
+      (k in projects ? projectBlock(state, k as Project, target) : blocked(state, k as Order, target)),
+    build: (key, target = get().selected) => {
+      if (state) show(project(state, key, target))
     },
     research: (i) => {
       if (state) show(develop(state, i))
@@ -188,8 +180,8 @@ export const useGame = create<Store>((set, get) => {
     choose: (choice) => {
       if (state) show(decide(state, choice))
     },
-    command: (order) => {
-      if (state) show(issue(state, order, get().selected))
+    command: (order, target = get().selected) => {
+      if (state) show(issue(state, order, target))
     },
     skip: () => {
       if (!state) return

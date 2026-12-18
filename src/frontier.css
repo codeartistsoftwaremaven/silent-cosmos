@@ -1,34 +1,8 @@
-/* Expedition and early warning controls */
-.hud .middle nav {
-  gap: 2px;
-  padding-top: 6px;
-}
-.hud .middle nav button {
-  gap: 4px;
-  padding: clamp(3px, calc(4.8vh - 30px), 19px) 0;
-}
-.hud .middle nav .relic-nav {
-  color: #81e3d0;
-}
-.hud .middle nav .alert-nav {
-  color: var(--amber);
-}
-.front-alert,
 .relic-link {
-  color: var(--amber);
-  background: #231b10e6;
-  border: 1px solid #a07242aa;
-  border-left: 2px solid;
+  border: 1px solid;
+  border-left-width: 2px;
   font-size: 13px;
 }
-.front-alert {
-  position: absolute;
-  top: 75px;
-  right: 22px;
-  padding: 8px 12px;
-  box-shadow: 0 4px 24px #020b14a8;
-}
-.front-alert.ready,
 .relic-link {
   color: #89eed2;
   background: #0d292eee;
@@ -39,7 +13,6 @@
   width: 100%;
   margin-top: 12px;
 }
-.front-alert svg,
 .relic-link svg {
   width: 16px;
 }
@@ -532,16 +505,6 @@ article:is([data-screen='relic'], [data-screen='defense']) header {
   color: #f3c88d;
 }
 @media (max-width: 860px) {
-  .front-alert {
-    top: 119px;
-    left: 12px;
-    right: auto;
-    gap: 4px;
-    font-size: 12px;
-  }
-  .hud .middle nav button {
-    padding: clamp(4px, calc(5vh - 33px), 13px) 0;
-  }
   article[data-screen='relic'] {
     padding: 14px;
   }
@@ -686,7 +649,6 @@ article:is([data-screen='relic'], [data-screen='defense']) header {
     letter-spacing: 0;
   }
 }
-
 @media (max-width: 710px) {
   .connected .rule,
   .connected .story,

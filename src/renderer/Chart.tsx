@@ -397,18 +397,6 @@ export default function Chart(props: Props) {
         ctx.fillStyle = 'white'
         ctx.fillText(label, x + 13, y + 22)
       }
-      if (latest.current.quick) {
-        const dock = el.parentElement?.parentElement?.querySelector<HTMLElement>('.quick')
-        if (dock) {
-          const p = pts[selected]
-          const width = dock.offsetWidth,
-            height = dock.offsetHeight
-          const x = p.x + width + 72 < w ? p.x + 66 : p.x - width - 66
-          const y = w < 560 ? (p.y < h * 0.55 ? h - height - 70 : 92) : p.y - height / 2
-          dock.style.left = Math.max(8, Math.min(w - width - 8, w < 560 ? (w - width) / 2 : x)) + 'px'
-          dock.style.top = Math.max(10, Math.min(h - height - 70, y)) + 'px'
-        }
-      }
       const units = scale < 4 ? 25 : scale < 10 ? 10 : 5
       ctx.fillStyle = '#a1bccf'
       ctx.font = '11px "Microsoft YaHei", sans-serif'

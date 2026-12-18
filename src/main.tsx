@@ -36,6 +36,7 @@ import { FirstBrief, Council, ReplayLeaders } from './Council'
 import './council.css'
 import { Relics, Defense } from './Frontier'
 import './frontier.css'
+import './desk.css'
 
 const freshSeed = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
 function Tools() {
@@ -116,7 +117,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 1.4.0 <span /> 失落航标
+        版本 1.5.0 <span /> 指挥台
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -347,7 +348,9 @@ function Guide() {
         暂停。点击日志可定位事件。
       </p>
       <p>
-        点星体或名称，可就地下令。点空白处或按 Esc 取消。按 1 至 6 切换面板，按 H 回到母星。星图可双指缩放。
+        指挥台会根据目标给出下一步。先处理临时提案和防线，再执行建议或点「全部操作」自行安排。指令用完后点「推进
+        10 年」。切换目标只改变建议。按 C 返回指挥台，点星体或名称查看星系，按 1 至 6 切换面板，按 H
+        回到母星。星图可双指缩放。
       </p>
       <p>
         琥珀色临时提案通常间隔三至五回合，只在当回合有效，不占指令。高风险方案会列出成功率，二十年后揭晓结果，有些还会开启续篇。手动调谐让两条波形吻合后，可省去解析脉冲的能源与科研费用。
@@ -355,7 +358,7 @@ function Guide() {
       <p>下一事件会跳过空闲回合，遇到任务抵达、提案、警报或重要报告时停止，一次最多五回合。</p>
       <h4>顾问与联络</h4>
       <p>
-        左侧「顾问」可查看本回合建议。临时提案中点击不同头像可以对比理由，亮边标出当前顾问支持的方案。查看意见不会消耗指令。收到外星领袖回信后，在星系或顾问团内可阅读译文。旅程结束时，点击复盘中的人物即可查看完整档案。
+        在「全部操作」中点「顾问」可查看本回合建议。临时提案中点击不同头像可以对比理由，亮边标出当前顾问支持的方案。查看意见不会消耗指令。收到外星领袖回信后，在星系或顾问团内可阅读译文。旅程结束时，点击复盘中的人物即可查看完整档案。
       </p>
       <h4>遗迹与防线</h4>
       <p>
@@ -457,7 +460,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 1.4.0　·　失落航标
+              版本 1.5.0　·　指挥台
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />
@@ -522,6 +525,7 @@ function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const s = useGame.getState()
+      if (e.target instanceof HTMLSelectElement && e.key !== 'Escape') return
       if (e.key === 'Escape') {
         if (s.quick) s.pick(null)
         else if (s.modal) close()
@@ -530,6 +534,7 @@ function App() {
       if (s.game && !s.modal && !s.game.ending && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.code === 'KeyR') s.open('relic')
         if (e.code === 'KeyD') s.open('defense')
+        if (e.code === 'KeyC') s.tab('bridge')
         if (e.code === 'KeyH') s.select(0, true)
         const panel = (['star', 'civil', 'research', 'fleet', 'diplo', 'intel'] as const)[Number(e.key) - 1]
         if (panel && (panel !== 'diplo' || s.game.world.full)) s.tab(panel)

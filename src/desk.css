@@ -1,0 +1,550 @@
+/* The star chart is kept free for navigation. Commands share one scroll area. */
+.command-dock {
+  flex: none;
+  width: clamp(382px, 30.3vw, 464px);
+  background: linear-gradient(168deg, #0b1e30f9, #06121eed 58%, #07131ff9);
+  border-width: 0 0 0 1px;
+  position: relative;
+}
+.command-dock:before {
+  display: none;
+}
+.command-dock .scroll {
+  flex: 1;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #365973 transparent;
+  overscroll-behavior: contain;
+}
+.dock-tabs,
+.shortcuts,
+.time-controls,
+.directory {
+  display: grid;
+}
+.dock-tabs {
+  grid-template-columns: 1fr 0.8fr 1.2fr 44px;
+  border-bottom: var(--line);
+  flex: none;
+}
+.dock-tabs button {
+  font-size: 14px;
+  letter-spacing: 1px;
+  color: #a5bccf;
+  min-height: 53px;
+  padding: 6px;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+.dock-tabs [aria-pressed='true'] {
+  color: var(--ice);
+  border-color: var(--ice);
+  background: linear-gradient(transparent, #479cc429);
+}
+.command-dock.collapsed {
+  position: absolute;
+  right: 16px;
+  top: 75px;
+  width: min(360px, 95%);
+  border: var(--line);
+}
+.command-dock header {
+  padding: 8px 18px;
+  min-height: 44px;
+  flex: none;
+}
+.command-dock header + .scroll {
+  padding-top: 8px;
+}
+.command-dock .back-desk {
+  font-size: 12px;
+  margin-left: auto;
+  color: var(--ice);
+  padding: 4px;
+  gap: 3px;
+}
+.back-desk svg {
+  height: 16px;
+}
+.desk-notice {
+  position: static;
+  flex: none;
+  gap: 12px;
+  justify-content: start;
+  text-align: left;
+  padding: 9px 18px;
+  color: #ffd59b;
+  background: #382816;
+  border: 0;
+  border-bottom: 1px solid #e6a3584a;
+  font-size: 14px;
+  box-shadow: none;
+}
+.desk-notice span {
+  flex: 1;
+}
+.desk-notice small {
+  display: block;
+  font-size: 11px;
+  color: #dcb98b;
+}
+.bridge {
+  padding: 20px;
+}
+.objective,
+.briefing,
+.execute small,
+.clock-readout,
+.clock-readout span,
+.next-hint {
+  display: flex;
+  align-items: center;
+}
+.objective {
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.objective small {
+  display: block;
+  letter-spacing: 2px;
+  margin-bottom: 3px;
+}
+.objective b {
+  display: block;
+  font-weight: 500;
+  font-size: 15px;
+  color: #e3f4ff;
+}
+.objective select {
+  border: var(--line);
+  color: #b7deef;
+  background: #0c2233;
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.desk-step {
+  background: radial-gradient(ellipse at 0 0, #173d51, #0c2236 70%);
+  border: 1px solid #5596b369;
+  border-radius: 5px;
+  padding: 16px;
+  box-shadow: inset 0 1px #a7eaff17;
+}
+.briefing {
+  gap: 14px;
+}
+.briefing .face {
+  width: 58px;
+  border-radius: 4px;
+}
+.briefing small {
+  display: block;
+  color: #a4cde1;
+  margin: 0 0 3px;
+}
+.briefing h3 {
+  letter-spacing: 1px;
+  line-height: 1.45;
+  color: #f1f9ff;
+  font-size: 19px;
+}
+.desk-step p {
+  color: #bad1df;
+  margin: 12px 0;
+  line-height: 1.7;
+}
+.execute {
+  background: #a5eaff;
+  color: #082131;
+  font-weight: 600;
+  width: 100%;
+  border-radius: 3px;
+  gap: 5px;
+  min-height: 46px;
+  padding: 9px 10px;
+  font-size: 14px;
+  justify-content: space-between;
+}
+.execute:hover:enabled {
+  color: #04141d;
+  background: #d6f8ff;
+}
+.execute small {
+  font-size: 12px;
+  gap: 7px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.execute .cost,
+.execute small,
+.execute .cost span svg,
+.execute .cost span {
+  color: #123d50;
+}
+.execute .cost {
+  font: inherit;
+  gap: 6px;
+}
+.execute .cost svg {
+  width: 13px;
+  height: 15px;
+}
+.execute .cost span {
+  gap: 2px;
+}
+.execute > svg {
+  width: 16px;
+}
+.desk-step.done {
+  border-color: #5da09870;
+  background: linear-gradient(130deg, #15353c, #0c222c);
+}
+.next-hint {
+  gap: 6px;
+  font-size: 13px;
+  color: #9ae8d2;
+}
+.next-hint svg {
+  width: 16px;
+  height: 16px;
+}
+.shortcuts {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 12px;
+}
+.shortcuts button,
+.directory button {
+  gap: 6px;
+  border: var(--line);
+  border-radius: 3px;
+  font-size: 13px;
+  color: #bfdaea;
+  padding: 9px 0;
+}
+.shortcuts svg,
+.desk-info svg {
+  width: 16px;
+  height: 16px;
+  color: #8fbcd4;
+}
+.desk-info,
+.report {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  padding: 5px 0;
+}
+.desk-info {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: var(--line);
+  color: #cfe5f5;
+  letter-spacing: 1px;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.desk-info span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #84b6cd;
+}
+.report {
+  align-items: baseline;
+  color: #acc5d6;
+  font-size: 12px;
+}
+.report em {
+  font-family: Consolas, monospace;
+}
+.directory {
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  align-content: start;
+}
+.directory h4 {
+  grid-column: 1/-1;
+  margin: 12px 0 0;
+}
+.directory h4:first-child {
+  margin-top: 0;
+}
+.directory button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 10px;
+  gap: 12px;
+  font-size: 15px;
+}
+.directory button svg {
+  width: 22px;
+  height: 22px;
+  color: var(--ice);
+}
+.directory small {
+  display: block;
+  font-size: 12px;
+}
+.desk-clock {
+  flex: none;
+  border-top: var(--line);
+  padding: 11px 18px 16px;
+  background: #0b1b29;
+}
+.clock-readout {
+  justify-content: space-between;
+  color: #adc4d6;
+  font-size: 13px;
+  margin: 0 0 9px;
+}
+.clock-readout span {
+  gap: 5px;
+}
+.clock-readout i {
+  width: 13px;
+  height: 6px;
+  background: #304859;
+  transform: skew(-18deg);
+}
+.clock-readout .lit {
+  background: #87ebd9;
+  box-shadow: 0 0 9px #87ebd942;
+}
+.time-controls {
+  grid-template-columns: 1.25fr 1fr 1.9fr;
+  gap: 6px;
+}
+.time-controls button {
+  font-size: 13px;
+  letter-spacing: 0;
+  gap: 5px;
+  border: var(--line);
+  border-radius: 3px;
+  padding: 6px 2px;
+  white-space: nowrap;
+}
+.time-controls .next {
+  width: 100%;
+  height: 44px;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+.time-controls .secondary {
+  color: #abe9ff;
+  background: #14405b;
+  border-color: #579bbc8a;
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .middle {
+    flex-direction: column;
+  }
+  .viewport {
+    min-height: 0;
+  }
+  .middle .command-dock {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 63%;
+    border-width: 1px 0 0;
+  }
+  .middle .command-dock.collapsed {
+    height: auto;
+  }
+  .middle .chart-title {
+    top: 9px;
+    left: 10px;
+    letter-spacing: 1px;
+  }
+  .chart-title b {
+    font-size: 13px;
+  }
+  .chart-title small {
+    display: none;
+  }
+  .middle .layers {
+    inset: 7px 8px auto auto;
+  }
+  .layers button {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+  .middle .maptools {
+    bottom: 7px;
+  }
+  .maptools button {
+    width: 32px;
+    height: 32px;
+    padding: 5px;
+  }
+}
+@media (max-width: 860px), (max-height: 670px) {
+  .dock-tabs button {
+    min-height: 40px;
+    font-size: 13px;
+  }
+  .command-dock .scroll {
+    padding: 11px 14px;
+  }
+  .command-dock .portrait {
+    display: none;
+  }
+  .command-dock .star-title {
+    height: 32px;
+  }
+  .command-dock .stats {
+    margin: 7px 0;
+    padding: 5px 0;
+    gap: 2px;
+  }
+  .command-dock .relic-link {
+    margin: 6px 0;
+    padding: 5px 9px;
+  }
+  .command-dock h4 {
+    margin-top: 6px;
+  }
+  .command-dock .act {
+    padding: 7px 10px;
+    margin-top: 6px;
+  }
+  .objective {
+    margin-bottom: 10px;
+  }
+  .objective small {
+    display: none;
+  }
+  .objective b {
+    font-size: 13px;
+  }
+  .objective select {
+    padding: 5px;
+    font-size: 12px;
+  }
+  .desk-step {
+    padding: 11px;
+  }
+  .briefing .face {
+    width: 44px;
+  }
+  .briefing h3 {
+    font-size: 16px;
+  }
+  .briefing small {
+    margin: 0;
+    font-size: 11px;
+  }
+  .desk-step p {
+    margin: 8px 0;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .execute {
+    min-height: 39px;
+    font-size: 13px;
+    padding: 7px;
+  }
+  .shortcuts {
+    margin-top: 9px;
+  }
+  .shortcuts button {
+    padding: 7px 0;
+  }
+  .desk-clock {
+    padding: 7px 12px 9px;
+  }
+  .clock-readout {
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+  .time-controls .next {
+    height: 39px;
+    font-size: 14px;
+  }
+  .desk-notice {
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .desk-info {
+    margin-top: 12px;
+    padding-top: 10px;
+  }
+}
+@media (max-width: 860px) and (orientation: landscape) {
+  .command-dock {
+    width: 46vw;
+    min-width: 312px;
+  }
+  .hud .status {
+    grid-template-columns: repeat(9, 1fr);
+    height: 49px;
+    padding: 2px;
+  }
+  .hud .status .year {
+    grid-column: auto;
+  }
+  .hud .status span,
+  .hud .status b {
+    font-size: 11px;
+  }
+  .hud .status em,
+  .hud .year svg {
+    display: none;
+  }
+  .hud .year b {
+    font-size: 15px;
+  }
+  .hud .command-dock header {
+    min-height: 32px;
+    padding: 3px 14px;
+  }
+  .hud .desk-notice {
+    padding: 3px 10px;
+    font-size: 11px;
+  }
+  .hud .desk-clock {
+    padding: 4px 10px;
+  }
+  .hud .dock-tabs button {
+    min-height: 32px;
+  }
+  .hud .clock-readout {
+    margin-bottom: 2px;
+  }
+  .chart-title {
+    display: none;
+  }
+  .middle .layers {
+    top: 6px;
+  }
+}
+@media (max-width: 365px), (max-height: 420px) {
+  .time-controls svg,
+  .execute > svg {
+    display: none;
+  }
+  .dock-tabs {
+    grid-template-columns: 1fr 0.8fr 1.2fr 36px;
+  }
+  .execute small,
+  .execute .cost {
+    gap: 3px;
+    font-size: 11px;
+  }
+}
+
+.layers > small {
+  font-size: 11px;
+  padding: 0 10px;
+  color: #8ba4b7;
+}
+@media (max-width: 400px) {
+  .layers > small {
+    padding: 0 5px;
+  }
+}

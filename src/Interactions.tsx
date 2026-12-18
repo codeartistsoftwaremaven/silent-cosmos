@@ -11,20 +11,11 @@ import {
   Shield,
   Clock3,
   type LucideIcon,
-  Radio,
   Satellite,
-  Orbit,
-  Telescope,
-  Zap,
-  X,
   Factory,
-  MessageSquare,
   Handshake,
-  AudioLines,
   ChevronRight,
-  Scan,
   Navigation,
-  Hourglass,
 } from 'lucide-react'
 import { Opinions } from './Council'
 import { opinions, council } from './advisers'
@@ -32,7 +23,7 @@ import { useGame } from './store'
 import { effectsLabel, incidents, insufficient, rewards } from './engine/decisions'
 import { channel, match } from './engine/receiver'
 import { projects, type Project } from './engine/campaign'
-import { costs, orders, type PublicGame, type Order } from './engine/simulation'
+import type { PublicGame } from './engine/simulation'
 import { distance, transit } from './engine/galaxy'
 
 const icons: Record<string, LucideIcon> = {
@@ -208,80 +199,6 @@ export function Tuner() {
   )
 }
 
-const shortcuts = {
-  probe: [Satellite, '探测'],
-  signal: [Radio, '发信'],
-  plant: [Zap, '供能'],
-  station: [Telescope, '观测站'],
-  mine: [Factory, '采矿'],
-  colony: [Navigation, '殖民'],
-  trade: [MessageSquare, '交换'],
-  ally: [Handshake, '结盟'],
-} as const
-type Shortcut = keyof typeof shortcuts
-export function QuickActions() {
-  const { game, selected, pick, quick, open, can, command, build } = useGame()
-  if (!game || !quick) return null
-  const g = game,
-    star = g.stars[selected],
-    d = distance(star, g.stars[0])
-  const actions: Shortcut[] = selected ? ['probe', 'signal'] : ['plant', 'station']
-  if (selected && g.world.full) {
-    if (star.report?.tech === 0)
-      actions.push(g.world.levels[5] && !g.world.colonies.includes(selected) ? 'colony' : 'mine')
-    if (g.contacts.includes(selected))
-      actions.push(g.world.traded.includes(selected) && !g.world.allies.includes(selected) ? 'ally' : 'trade')
-  }
-  return (
-    <div className="quick" role="group" aria-label="星图指令">
-      <div>
-        <strong>{star.name}</strong>
-        <small>{selected ? d.toFixed(1) + ' 光年' : g.world.nomad ? '母星遗址' : '人类母星'}</small>
-        <button title="查看轨道" onClick={() => open('system')}>
-          <Orbit />
-        </button>
-        <button title="取消选中菜单" onClick={() => pick(null)}>
-          <X />
-        </button>
-      </div>
-      <section>
-        {actions.map((k) => {
-          const [Icon, title] = shortcuts[k]
-          const disabled = can(k),
-            project = k in projects
-          const values = project ? projects[k as Project].slice(1, 4) : costs[k as Order]
-          const price = values
-            .map((v, i) => (v ? String(v) + [' 能源', ' 物质', ' 科研'][i] : ''))
-            .filter(Boolean)
-            .join(' · ')
-          const name = project ? projects[k as Project][0] : orders[k as Order]
-          return (
-            <button
-              key={k}
-              disabled={!!disabled}
-              aria-label={name}
-              title={disabled ?? price}
-              onClick={() => (project ? build(k as Project) : command(k as Order))}
-            >
-              <Icon />
-              {title}
-              <small>
-                {disabled
-                  ? disabled.replace('本回合指令已用尽', '无剩余指令').replace('前次任务仍在途中', '在途')
-                  : selected
-                    ? g.year + transit(d, ['signal', 'trade', 'ally'].includes(k) ? 1 : g.speed) + ' 年抵达'
-                    : price}
-              </small>
-              {selected > 0 && !disabled && <small className="price-tag">{price}</small>}
-            </button>
-          )
-        })}
-      </section>
-      {selected > 0 && <small>探测暴露 +10　 /　 发信暴露 +24</small>}
-    </div>
-  )
-}
-
 export function Flight({ route, g }: { route: PublicGame['routes'][number]; g: PublicGame }) {
   const { select } = useGame()
   const s = g.stars[route.to],
@@ -310,78 +227,4 @@ export function Flight({ route, g }: { route: PublicGame['routes'][number]; g: P
       </small>
     </button>
   )
-}
-export function ContextBar({ g }: { g: PublicGame }) {
-  const { open, quick, selected, tab } = useGame()
-  const id = g.decisions.current
-  if (quick) return null
-  const follow = g.decisions.followup
-  const route = g.routes.find((r) => r.to === selected) ?? g.routes[0]
-  const h = g.human
-  if (id !== null)
-    return (
-      <button className="context decision" onClick={() => open('decision')}>
-        <EventIcon id={id} />
-        <span>
-          <small>
-            临时提案　·　{incidents[id].sequel ? '故事续篇' : (incidents[id].tag ?? '本回合有效')}
-          </small>
-          {incidents[id].title}
-        </span>
-        <ChevronRight />
-      </button>
-    )
-  if (follow)
-    return (
-      <button className="context" onClick={() => open('log')}>
-        <Hourglass />
-        <span>
-          <small>{follow.due} 年追踪结果</small>
-          {incidents[follow.id].choices[follow.choice].title}
-        </span>
-        <ChevronRight />
-      </button>
-    )
-  if (g.world.full && selected === 1 && g.world.decode < 3 && h.used.length < 2)
-    return (
-      <button className="context" onClick={() => open('tune')}>
-        <AudioLines />
-        <span>
-          <small>天苑四脉冲　·　已解码 {g.world.decode}/3</small>手动调谐信号
-        </span>
-        <ChevronRight />
-      </button>
-    )
-  if (route)
-    return (
-      <button className="context" onClick={() => tab('fleet')}>
-        <Navigation />
-        <span>
-          <small>在途任务　·　{g.routes.length} 项</small>
-          {g.stars[route.to].name} · 余 {route.due - g.year} 年
-        </span>
-        <ChevronRight />
-      </button>
-    )
-  if (h.used.length < 2 && !h.plants)
-    return (
-      <button className="context" onClick={() => tab('civil')}>
-        <Zap />
-        <span>
-          <small>母星发展　·　可用指令 {2 - h.used.length}</small>扩建能源设施
-        </span>
-        <ChevronRight />
-      </button>
-    )
-  if (g.world.full && g.contacts.length)
-    return (
-      <button className="context" onClick={() => tab('intel')}>
-        <Scan />
-        <span>
-          <small>星际联络　·　已接触 {g.contacts.length} 个文明</small>查看情报
-        </span>
-        <ChevronRight />
-      </button>
-    )
-  return null
 }

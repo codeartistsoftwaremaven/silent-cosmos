@@ -161,7 +161,6 @@ header,
 .star-title,
 .status,
 .middle,
-footer,
 .maptools,
 .layers,
 .signal-band,
@@ -468,8 +467,7 @@ header button,
   font-size: 14px;
   margin: 0;
 }
-.records em,
-.ticker em {
+.records em {
   font:
     13px Consolas,
     monospace;
@@ -558,8 +556,6 @@ header button,
   animation: appear 0.4s;
 }
 .status,
-footer,
-.middle nav,
 aside,
 .layers,
 .maptools {
@@ -584,8 +580,7 @@ aside,
   border: 0;
 }
 .status svg,
-aside header svg,
-.journal svg {
+aside header svg {
   width: 21px;
   color: var(--ice);
   stroke-width: 1.6;
@@ -623,33 +618,6 @@ aside header svg,
   min-height: 0;
   align-items: stretch;
   position: relative;
-}
-.middle nav {
-  width: 78px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  padding-top: 12px;
-  gap: 4px;
-  overflow: auto;
-}
-.middle nav button {
-  flex-direction: column;
-  width: 100%;
-  gap: 6px;
-  font-size: 13px;
-  letter-spacing: 1px;
-  color: #92aabf;
-  border-left: 2px solid transparent;
-  padding: clamp(9px, 1.6vh, 22px) 0;
-}
-.middle nav button.active {
-  border-color: var(--ice);
-  color: var(--ice);
-}
-.middle nav svg {
-  width: 22px;
-  height: 22px;
 }
 .viewport,
 .chart {
@@ -840,57 +808,11 @@ aside header button {
   font-weight: 400;
   margin-top: 3px;
 }
-footer {
-  height: 88px;
-  gap: 1.4vw;
-  padding: 0 2vw;
-}
-.journal {
-  font-size: 14px;
-  letter-spacing: 1px;
-}
-.ticker {
-  flex: 1;
-  min-width: 0;
-  border-left: var(--line);
-  padding-left: 1.4vw;
-}
-.ticker button {
-  width: 100%;
-  justify-content: flex-start;
-  font-size: 13px;
-  gap: 16px;
-  padding: 3px;
-  text-align: left;
-}
-.ticker span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .alert {
   color: var(--amber) !important;
 }
 .good {
   color: #8fead4;
-}
-.turn {
-  min-width: 108px;
-}
-footer > button[title] {
-  font-size: 13px;
-  gap: 5px;
-  padding: 7px 4px;
-}
-.turn > div {
-  height: 3px;
-  background: #213b4d;
-  margin-top: 6px;
-}
-.turn i {
-  display: block;
-  height: 100%;
-  background: var(--ice);
 }
 .next {
   height: 48px;
@@ -899,9 +821,6 @@ footer > button[title] {
 @media (max-height: 820px) {
   .status {
     height: 66px;
-  }
-  footer {
-    height: 72px;
   }
   .scroll {
     padding-top: 14px;
@@ -936,9 +855,6 @@ footer > button[title] {
   .status .year b {
     font-size: 20px;
   }
-  .middle nav {
-    width: 62px;
-  }
   .layers button {
     padding: 6px 9px;
   }
@@ -947,10 +863,6 @@ footer > button[title] {
   }
   .launch {
     left: 6vw;
-  }
-  .journal {
-    font-size: 0;
-    gap: 0;
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -1011,25 +923,7 @@ footer > button[title] {
   .status em {
     font-size: 10px;
   }
-  aside {
-    position: absolute;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: min(83vw, 340px);
-    background: #06111dfc;
-  }
-  .middle nav {
-    width: 54px;
-  }
-  .middle nav button {
-    font-size: 11px;
-    padding: 9px 0;
-  }
-  .middle nav svg {
-    width: 18px;
-    height: 18px;
-  }
+
   .layers {
     top: 70px;
     left: 12px;
@@ -1037,23 +931,6 @@ footer > button[title] {
   }
   .maptools {
     right: 10px;
-  }
-  footer {
-    flex-wrap: wrap;
-    gap: 4px;
-    height: auto;
-    padding: 6px 10px;
-  }
-  .ticker {
-    flex-basis: 82%;
-    padding-left: 6px;
-  }
-  .ticker button {
-    font-size: 12px;
-    gap: 6px;
-  }
-  .ticker button + button {
-    display: none;
   }
   .next {
     margin-left: auto;
