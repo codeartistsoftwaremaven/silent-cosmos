@@ -43,6 +43,8 @@ import { AdviceScreen, useAdvice, type AdviceState } from './AdviceScreen'
 import { objective, threat, type Goal } from './guide'
 import { incidents } from './engine/decisions'
 import { eligible } from './engine/relics'
+import { LaunchBar, PlanPanel } from './Expedition'
+import { targets, eta, routeName, recentScan, destinationSummary } from './navigation'
 import Chart from './renderer/Chart'
 
 const nav: [Panel, LucideIcon, string][] = [
@@ -340,6 +342,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
                 {w.decode < 3 && (
                   <button
                     className="row manual-tune"
+                    aria-label="手动调谐信号"
                     onClick={() => open('tune')}
                     disabled={h.used.length >= 2}
                   >
@@ -427,6 +430,7 @@ const menu = [
   ['fleet', Rocket, '舰队', '探测与远征'],
   ['diplo', Handshake, '外交', '通信与结盟'],
   ['intel', ScanLine, '情报', '解码与报告'],
+  ['star', Orbit, '星系', '查看选中星系'],
   ['relic', Gem, '遗迹', '复原与升级'],
   ['defense', ShieldCheck, '防线', '应对危机'],
   ['council', UsersRound, '顾问', '人物与意见'],
@@ -446,7 +450,7 @@ function Menu({ g }: { g: PublicGame }) {
         return (
           <Fragment key={key}>
             {i === 4 && <h4>探索与防御</h4>}
-            {i === 7 && <h4>咨询与回顾</h4>}
+            {i === 8 && <h4>咨询与回顾</h4>}
             <button aria-label={title} onClick={go}>
               <Icon />
               <span>
@@ -501,15 +505,116 @@ function Bridge({
   setGoal: (goal: Goal) => void
   deck: AdviceState
 }) {
-  const { open, tab, select } = useGame()
+  const { open, plot } = useGame()
   const follow = g.decisions.followup
-  const turnLabels = { relic: '遗迹复原', beacon: '灯塔点火', prepare: '防线部署', ...orders }
-  const tune = g.world.full && g.world.decode < 3
+  const used = g.human.used
+  const labels = { relic: '遗迹复原', beacon: '灯塔点火', prepare: '防线部署', ...orders }
+  const done = used.map((key) =>
+    key in projects
+      ? projects[key as Project][0]
+      : key === 'research' && g.world.full
+        ? '科技研究'
+        : labels[key as keyof typeof labels],
+  )
+  const flight = g.routes.slice().sort((a, b) => a.due - b.due)[0]
+  const scan = recentScan(g)
+  const report = scan?.target !== undefined ? g.stars[scan.target] : undefined
+  const latest = g.log.find(
+    (e) => e.level !== 'info' && e.year > g.year - 10 && e !== scan && e !== g.log.at(-1),
+  )
+  const urgent = g.decisions.current !== null || !!threat(g)
+  const finish = used.length === 2 || deck.short
+  const title =
+    g.decisions.current !== null
+      ? '决定如何回应提案'
+      : threat(g)
+        ? '检查防线预案'
+        : finish
+          ? '推进到 ' + (g.year + 10) + ' 年'
+          : deck.visible && deck.current
+            ? deck.current.kind === 'order' && deck.current.id === 'silence'
+              ? '决定是否保持静默'
+              : '决定是否' + deck.current.title
+            : '选一颗星，规划航线'
   return (
     <section className="scroll bridge" key={g.year}>
+      <div className="next-task" aria-live="polite">
+        <small>
+          {urgent ? '优先处理' : finish ? '下一步' : '下一步　·　第 ' + (used.length + 1) + ' 条指令'}
+        </small>
+        <h3>{title}</h3>
+        <p>
+          {finish && !urgent
+            ? '点击下方「推进 10 年」，结算产出和在途任务。'
+            : deck.visible && !deck.short
+              ? '在大屏上采纳或拒绝建议，也可以自己选目标。'
+              : urgent
+                ? '点击上方通知查看方案。'
+                : '进入星图行动，点击编号查看航程和消耗。'}
+        </p>
+        {!!used.length && (
+          <div className="turn-actions">
+            <Check />
+            已执行　{done.join('、')}
+          </div>
+        )}
+      </div>
+      {report && scan ? (
+        <button
+          className="map-link scan-result"
+          onClick={() =>
+            plot(report.report?.tech ? 'contact' : g.world.full ? 'industry' : 'survey', report.id)
+          }
+        >
+          <ScanLine />
+          <span>
+            {report.name} · 查看报告与行动<small>{scan.text}</small>
+          </span>
+          <ChevronRight />
+        </button>
+      ) : (
+        !finish && (
+          <button className="map-link" onClick={() => plot('survey')}>
+            <Orbit />
+            去星图选目标
+            <ChevronRight />
+          </button>
+        )
+      )}
+      {deck.reviewable && !deck.visible && (
+        <button className="reopen" onClick={deck.review}>
+          <MessagesSquare />
+          {deck.short ? '查看资源提醒' : deck.count ? '查看建议' : '重新听取建议'}
+          <ChevronRight />
+        </button>
+      )}
+      {flight && (
+        <button className="track-link" onClick={() => plot('flight', flight.to)}>
+          <Rocket />
+          <div>
+            追踪{g.stars[flight.to].name} · {routeName(flight)}
+            <small>
+              {eta(g, flight)}
+              {g.routes.length > 1 ? '　共 ' + g.routes.length + ' 项在途' : ''}
+            </small>
+          </div>
+          <ChevronRight />
+        </button>
+      )}
+      {follow && (
+        <button className="report" onClick={() => open('log')}>
+          <em>{follow.due}</em>年追踪结果 · {incidents[follow.id].choices[follow.choice].title}
+        </button>
+      )}
+      {latest && (
+        <button className="report" onClick={() => open('log')}>
+          <History />
+          <span>{latest.text}</span>
+        </button>
+      )}
       <div className="objective">
         <div>
-          <small>当前目标</small>
+          <small>长期目标</small>
           <b>{objective(g, goal)}</b>
         </div>
         {g.world.full && !g.world.nomad && !g.world.beacon && (
@@ -520,88 +625,6 @@ function Bridge({
           </select>
         )}
       </div>
-      {deck.reviewable && !deck.visible && (
-        <button className="reopen" onClick={deck.review}>
-          <MessagesSquare />
-          {deck.short ? '查看资源提醒' : deck.count ? '查看建议' : '重新听取建议'}
-          <ChevronRight />
-        </button>
-      )}
-      <div className="turn-actions">
-        {[0, 1].map((i) => {
-          const key = g.human.used[i]
-          return (
-            <div key={i} className={key ? 'spent' : ''}>
-              {key ? <Check /> : <span>0{i + 1}</span>}
-              {key
-                ? key in projects
-                  ? projects[key as Project][0]
-                  : key === 'research' && g.world.full
-                    ? '科技研究'
-                    : turnLabels[key as keyof typeof turnLabels]
-                : '待下令'}
-            </div>
-          )
-        })}
-      </div>
-      <div className="shortcuts">
-        <button onClick={() => tab('research')}>
-          <Atom />
-          科研
-        </button>
-        {tune ? (
-          <button aria-label="手动调谐信号" disabled={g.human.used.length >= 2} onClick={() => open('tune')}>
-            <AudioLines />
-            调谐
-          </button>
-        ) : (
-          <button onClick={() => tab('intel')}>
-            <ScanLine />
-            情报
-          </button>
-        )}
-        <button onClick={() => open('relic')}>
-          <Gem />
-          遗迹
-        </button>
-        <button onClick={() => open('council')}>
-          <UsersRound />
-          顾问
-        </button>
-      </div>
-      <button className="desk-info" onClick={() => open('log')}>
-        <History />
-        最新动态<span>日志</span>
-        <ChevronRight />
-      </button>
-      {follow && (
-        <button className="report" onClick={() => open('log')}>
-          <em>{follow.due}</em>年追踪结果 · {incidents[follow.id].choices[follow.choice].title}
-        </button>
-      )}
-      {g.log
-        .filter((e) => !e.text.startsWith('收到临时提案'))
-        .slice(0, 2)
-        .map((e, i) => (
-          <button
-            key={i}
-            className="report"
-            onClick={() => (e.target != null ? select(e.target, true) : open('log'))}
-          >
-            <em>{e.year}</em>
-            <span className={e.level}>{e.text}</span>
-          </button>
-        ))}
-      {g.routes.length > 0 && (
-        <>
-          <button className="desk-info" onClick={() => tab('fleet')}>
-            <Rocket />
-            在途任务<span>舰队 · {g.routes.length}</span>
-            <ChevronRight />
-          </button>
-          <Flight route={g.routes.reduce((a, b) => (a.due < b.due ? a : b))} g={g} />
-        </>
-      )}
     </section>
   )
 }
@@ -620,6 +643,9 @@ export function Hud({ game: g }: { game: PublicGame }) {
     quick,
     message,
     storageError,
+    plot,
+    sector,
+    waypoint,
   } = useGame()
   const [goal, setGoal] = useState<Goal>('survive')
   const pending = g.decisions.current !== null || !!threat(g)
@@ -627,10 +653,18 @@ export function Hud({ game: g }: { game: PublicGame }) {
   const deck = useAdvice(g, goal)
   const displaying =
     !!panel && (panel === 'bridge' || deck.short) && !auto && !modal && !g.ending && deck.visible
+  const planning = panel === 'plot' && !displaying
+  const ids = planning ? targets(g, sector) : []
+  const [hovered, highlight] = useState<number | null>(null)
+  const preview = waypoint === null && hovered !== null && ids.includes(hovered) ? hovered : null
+  useEffect(() => highlight(null), [panel, sector, waypoint])
+  const explore = () => plot('survey')
+  const [speedMenu, setSpeedMenu] = useState(false)
+  useEffect(() => setSpeedMenu(false), [panel, g.year, modal, pending])
   const [layer, setLayer] = useState('信号')
   useEffect(() => {
     if (!auto) return
-    if (!panel || modal || g.ending || quick || pending) {
+    if (!panel || panel === 'plot' || modal || g.ending || quick || pending) {
       setAuto(false)
       return
     }
@@ -650,16 +684,37 @@ export function Hud({ game: g }: { game: PublicGame }) {
   return (
     <main className="hud">
       <Status g={g} />
-      <div className={displaying ? 'middle with-advice' : 'middle'}>
+      <div className={displaying ? 'middle with-advice' : planning ? 'middle planning' : 'middle'}>
         <section className="viewport">
           <Chart
             game={g}
             selected={selected}
             quality={quality}
-            onPick={pick}
+            planning={
+              planning
+                ? {
+                    ids: ids.slice(0, 3),
+                    preview,
+                    highlight,
+                    target: waypoint,
+                    tracking: sector === 'flight',
+                    caption: waypoint ? g.stars[waypoint].name : '星图行动',
+                  }
+                : undefined
+            }
+            track={(id) => plot('flight', id)}
+            onPick={(id) => {
+              if (planning && id !== 0) {
+                if (id === null) plot(sector)
+                else plot(sector === 'flight' && !g.routes.some((r) => r.to === id) ? 'survey' : sector, id)
+              } else if (id && panel === 'bridge') plot('survey', id)
+              else pick(id)
+            }}
             quick={quick}
             focus={focus}
-            layer={layer}
+            layer={
+              planning ? (sector === 'industry' ? '资源' : sector === 'contact' ? '外交' : '信号') : layer
+            }
             system={() => open('system')}
           />
           {panel !== 'bridge' && !displaying && !modal && message && !storageError && !g.ending && (
@@ -667,34 +722,51 @@ export function Hud({ game: g }: { game: PublicGame }) {
               {message}
             </div>
           )}
-          <div className="layers">
-            <small>图层</small>
-            {['信号', '资源', '军事', '外交'].map((k) => (
-              <button
-                aria-label={k + '图层'}
-                key={k}
-                className={k === layer ? 'active' : ''}
-                onClick={() => setLayer(k)}
-              >
-                {k}
-              </button>
-            ))}
-          </div>
-          {displaying && <AdviceScreen g={g} deck={deck} />}
+          {planning ? (
+            <>
+              <div className="plot-tip">
+                {preview
+                  ? g.stars[preview].name + '　·　' + destinationSummary(g, preview, sector)
+                  : waypoint
+                    ? sector === 'flight'
+                      ? '在途任务 · 点击空白处返回'
+                      : '点击其他星体可更换目标'
+                    : ids.length
+                      ? '点击编号，或从太阳系拖到目标'
+                      : '点击星体查看可用行动'}
+              </div>
+              <LaunchBar g={g} />
+            </>
+          ) : (
+            <div className="layers">
+              <small>图层</small>
+              {['信号', '资源', '军事', '外交'].map((k) => (
+                <button
+                  aria-label={k + '图层'}
+                  key={k}
+                  className={k === layer ? 'active' : ''}
+                  onClick={() => setLayer(k)}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+          )}
+          {displaying && <AdviceScreen g={g} deck={deck} explore={explore} />}
         </section>
         <aside className={'command-dock' + (!panel ? ' collapsed' : '')} aria-label="回合指挥台">
           <div className="dock-tabs">
             {(
               [
                 ['bridge', '指挥台'],
-                ['star', '星系'],
+                ['plot', '星图行动'],
                 ['all', '全部操作'],
               ] as const
             ).map(([k, title]) => (
               <button
                 key={k}
-                aria-pressed={panel === k || (k === 'all' && !!panel && !['star', 'bridge'].includes(panel))}
-                onClick={() => tab(k)}
+                aria-pressed={panel === k || (k === 'all' && !!panel && !['plot', 'bridge'].includes(panel))}
+                onClick={() => (k === 'plot' ? explore() : tab(k))}
               >
                 {title}
               </button>
@@ -716,6 +788,21 @@ export function Hud({ game: g }: { game: PublicGame }) {
                     setGoal(v)
                   }}
                 />
+              ) : panel === 'plot' ? (
+                <PlanPanel
+                  preview={preview}
+                  highlight={highlight}
+                  g={g}
+                  ids={ids}
+                  review={
+                    deck.reviewable
+                      ? () => {
+                          deck.review()
+                          tab('bridge')
+                        }
+                      : undefined
+                  }
+                />
               ) : panel === 'all' ? (
                 <Menu g={g} />
               ) : (
@@ -733,29 +820,51 @@ export function Hud({ game: g }: { game: PublicGame }) {
                   </span>
                 </div>
                 <div className="time-controls">
-                  <button
-                    title="跳至下一事件，最多五回合"
-                    disabled={pending}
-                    onClick={() => {
-                      setAuto(false)
-                      skip()
-                    }}
-                  >
-                    <StepForward />
-                    下一事件
-                  </button>
-                  <button
-                    title={auto ? '停止自动推进' : '自动推进'}
-                    disabled={pending}
-                    className={auto ? 'active' : ''}
-                    onClick={() => setAuto(!auto)}
-                  >
-                    {auto ? <Pause /> : <Signal />}
-                    {auto ? '停止' : '自动'}
-                  </button>
+                  {auto ? (
+                    <button className="active" title="停止自动推进" onClick={() => setAuto(false)}>
+                      <Pause />
+                      停止
+                    </button>
+                  ) : (
+                    <>
+                      <button aria-expanded={speedMenu} onClick={() => setSpeedMenu(!speedMenu)}>
+                        <ChevronsRight />
+                        快进
+                      </button>
+                      {speedMenu && (
+                        <div className="speed-menu">
+                          <button
+                            title="跳至下一事件，最多五回合"
+                            disabled={pending}
+                            onClick={() => {
+                              setSpeedMenu(false)
+                              skip()
+                            }}
+                          >
+                            <StepForward />
+                            下一事件
+                          </button>
+                          <button
+                            title="自动推进"
+                            disabled={pending}
+                            onClick={() => {
+                              setSpeedMenu(false)
+                              if (panel === 'plot') tab('bridge')
+                              setAuto(true)
+                            }}
+                          >
+                            <Signal />
+                            自动推进
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+
                   <button
                     className={'next' + (g.human.used.length < 2 || pending ? ' secondary' : '')}
                     onClick={() => {
+                      setSpeedMenu(false)
                       setAuto(false)
                       next()
                     }}

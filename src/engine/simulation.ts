@@ -1,3 +1,4 @@
+import { surveyBonus } from './survey'
 import { emptyDecisions, settleDecision, stepDecisions, type Decisions } from './decisions'
 import { attackLoss, nextTide } from './defense'
 import { has, hasSite } from './relics'
@@ -379,9 +380,21 @@ function receive(g: Game, p: Packet) {
     h.stability = clamp(h.stability + 8)
     log(g, star.name + '确认收到我们的信号。双向接触，科研点 +40，稳定度 +8。', 'good', p.from)
   } else if (p.kind === 'scan') {
-    if (!g.world.scans.includes(p.from)) g.world.scans.push(p.from)
-    h.science += Math.ceil(star.richness / 2)
-    log(g, star.name + '探测数据传回，科研点 +' + Math.ceil(star.richness / 2) + '。', 'good', p.from)
+    let reward = Math.ceil(star.richness / 2)
+    let note = ''
+    if (!g.world.scans.includes(p.from)) {
+      const { deep, grant } = surveyBonus(distance(star, g.stars[0]), g.world.scans.length)
+      g.world.scans.push(p.from)
+      reward += deep
+      if (deep) note = '含远距测绘 +' + deep + '。'
+      if (grant) {
+        h.matter += grant.matter
+        h.science += grant.science
+        note += '完成 ' + grant.count + ' 处测绘，另获' + grant.label + '。'
+      }
+    }
+    h.science += reward
+    log(g, star.name + '探测数据传回，科研点 +' + reward + '。' + note, 'good', p.from)
   } else if (p.kind === 'warn') {
     const eta = p.sent + transit(distance(star, g.stars[0]), 0.56)
     g.world.warnings.push({ from: p.from, due: eta, tech: p.tech })

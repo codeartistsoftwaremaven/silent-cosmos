@@ -17,8 +17,9 @@ try {
   })
   const btn = (name) => p.getByRole('button', { name, exact: typeof name === 'string' }).first()
   const click = async (name) => {
+    if (name === '下一事件' && !(await btn(name).isVisible())) await btn('快进').click()
     if (
-      ['文明', '科研', '舰队', '外交', '情报', '遗迹', '防线', '顾问', '日志'].includes(name) &&
+      ['星系', '文明', '科研', '舰队', '外交', '情报', '遗迹', '防线', '顾问', '日志'].includes(name) &&
       !(await btn(name).isVisible())
     )
       await btn('全部操作').click()

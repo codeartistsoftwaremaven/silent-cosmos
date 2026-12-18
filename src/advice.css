@@ -481,14 +481,15 @@
     flex: 0 1 auto;
     padding: 6px 13px;
   }
-  .with-advice .bridge > :not(.objective):not(.shortcuts) {
+  .with-advice .bridge > :not(.objective):not(.scan-result) {
     display: none;
   }
   .with-advice .objective {
     margin: 0;
   }
-  .with-advice .shortcuts {
-    margin-top: 6px;
+  .with-advice .objective {
+    padding: 0;
+    border: 0;
   }
   .with-advice .layers,
   .with-advice .chart-title,
@@ -499,11 +500,7 @@
     inset: 6px 0;
   }
 }
-@media (max-height: 760px) and (max-width: 860px) and (orientation: portrait) {
-  .with-advice .bridge .shortcuts {
-    display: none;
-  }
-}
+
 @media (max-height: 565px) {
   .advice-screen {
     inset: 6px 0;

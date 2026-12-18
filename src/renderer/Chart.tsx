@@ -1,10 +1,19 @@
 import { useEffect, useRef } from 'react'
-import { Crosshair, Minus, Plus, Scan } from 'lucide-react'
+import { Crosshair, Minus, Plus, Scan, LocateFixed } from 'lucide-react'
 import { distance, random, spectra, spiral, transit, type Point } from '../engine/galaxy'
 import { eligible } from '../engine/relics'
 import type { PublicGame } from '../engine/simulation'
 
 type Props = {
+  planning?: {
+    ids: number[]
+    target: number | null
+    tracking: boolean
+    caption: string
+    preview: number | null
+    highlight: (id: number | null) => void
+  }
+  track: (id: number) => void
   system: () => void
   layer: string
   game: PublicGame
@@ -15,7 +24,7 @@ type Props = {
   focus: number
 }
 const fit = { x: 8, y: 0, z: 1 }
-const limit = (z: number) => Math.min(5, Math.max(0.46, z))
+const limit = (z: number) => Math.min(7, Math.max(0.32, z))
 function dust(seed: number, quality: number) {
   const state = { rng: seed }
   const c = document.createElement('canvas')
@@ -73,6 +82,9 @@ function star(c: CanvasRenderingContext2D, p: Point, r: number, color: string) {
 
 export default function Chart(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null!)
+  const origin = useRef<HTMLDivElement>(null)
+  const pins = useRef<(HTMLButtonElement | null)[]>([])
+  const frameCourse = useRef<() => void>(() => {})
   const latest = useRef(props)
   latest.current = props
   const target = useRef({ ...fit })
@@ -91,6 +103,12 @@ export default function Chart(props: Props) {
       target.current = { x, y, z: 1.55 }
     }
   }, [focus])
+  const viewKey = props.planning
+    ? props.planning.ids.join(',') + ':' + props.planning.target + ':' + props.planning.tracking
+    : ''
+  useEffect(() => {
+    if (viewKey) frameCourse.current()
+  }, [viewKey])
   useEffect(() => {
     const el = canvas.current,
       ctx = el.getContext('2d')!
@@ -110,6 +128,36 @@ export default function Chart(props: Props) {
     })
     const baseScale = () => Math.min(w / 133, h / 101)
     const fingers = new Map<number, Point>()
+    frameCourse.current = () => {
+      const plan = latest.current.planning
+      if (!plan || !w || !h) return
+      const ids = plan.target === null ? plan.ids : [plan.target]
+      const stars = [0, ...ids].map((id) => latest.current.game.stars[id])
+      const range = (k: 'x' | 'y') => [
+        Math.min(...stars.map((s) => s[k])),
+        Math.max(...stars.map((s) => s[k])),
+      ]
+      const [left, right] = range('x'),
+        [top, bottom] = range('y')
+      const padTop = w < 560 ? 57 : 96,
+        padBottom = plan.target && !plan.tracking ? 118 : 76
+      const available = Math.max(42, h - padTop - padBottom)
+      const z = limit(
+        Math.min(
+          (w - Math.min(242, w * 0.4)) / Math.max(12, right - left),
+          available / Math.max(10, bottom - top),
+        ) / baseScale(),
+      )
+      target.current = {
+        x: (left + right) / 2 + (w < 600 ? 17 : 12) / (baseScale() * z),
+        y: (top + bottom) / 2 + (padBottom - padTop) / (2 * baseScale() * z),
+        z,
+      }
+    }
+    let sketch = false
+    let ships: { p: Point; id: number }[] = []
+    let markers: { p: Point; id: number }[] = []
+    const shipAt = (p: Point) => ships.find((s) => distance(s.p, p) < 12)
     let pinch = 0,
       pinching = false
     let labels: { x: number; y: number; w: number; id: number }[] = []
@@ -121,6 +169,10 @@ export default function Chart(props: Props) {
         labels.find((l) => m.x >= l.x - 3 && m.x <= l.x + l.w + 3 && m.y >= l.y - 14 && m.y <= l.y + 4)?.id ??
           -1
       ]
+    const snap = (p: Point) => {
+      const marker = markers.find((m) => distance(m.p, p) < 21)
+      return marker ? latest.current.game.stars[marker.id] : pick(p)
+    }
     const point = (ev: PointerEvent | MouseEvent) => ({ x: ev.offsetX, y: ev.offsetY })
     const down = (ev: PointerEvent) => {
       el.setPointerCapture(ev.pointerId)
@@ -129,12 +181,14 @@ export default function Chart(props: Props) {
         const [a, b] = [...fingers.values()]
         pinch = distance(a, b)
         pinching = true
+        sketch = false
         drag = undefined
         moved = true
         mouse = undefined
         return
       }
       drag = point(ev)
+      sketch = !!latest.current.planning && distance(project(latest.current.game.stars[0]), drag) < 21
       moved = false
     }
     const pan = (ev: PointerEvent) => {
@@ -152,6 +206,7 @@ export default function Chart(props: Props) {
       if (drag) {
         if (!moved && distance(mouse, drag) < 3) return
         moved = true
+        if (sketch) return
         camera.x += (drag.x - mouse.x) / scale
         camera.y += (drag.y - mouse.y) / scale
         camera.x = Math.max(-140, Math.min(150, camera.x))
@@ -161,10 +216,17 @@ export default function Chart(props: Props) {
       }
     }
     const up = (ev: PointerEvent) => {
-      const s = pick(point(ev))
+      const s = sketch && moved ? snap(point(ev)) : pick(point(ev))
       fingers.delete(ev.pointerId)
       if (fingers.size === 0) pinching = false
-      if (!moved && drag) latest.current.onPick(s?.id ?? null)
+      if (sketch && moved && drag) {
+        if (s?.id) latest.current.onPick(s.id)
+      } else if (!moved && drag) {
+        const ship = shipAt(point(ev))
+        if (ship && !s) latest.current.track(ship.id)
+        else latest.current.onPick(s?.id ?? null)
+      }
+      sketch = false
       mouse = undefined
       drag = undefined
     }
@@ -173,6 +235,7 @@ export default function Chart(props: Props) {
     }
     const cancel = () => {
       fingers.clear()
+      sketch = false
       pinching = false
       drag = undefined
       leave()
@@ -204,6 +267,7 @@ export default function Chart(props: Props) {
       el.width = w * ratio
       el.height = h * ratio
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+      frameCourse.current()
     })
     resize.observe(el)
     const draw = (time: number) => {
@@ -211,14 +275,28 @@ export default function Chart(props: Props) {
       if (!w || !h || time - last < [32, 22, 15][quality]) return
       const k = 1 - Math.exp(-(time - last) / 85)
       last = time
-      const { game, selected, layer } = latest.current
+      const { game, selected: activeId, layer, planning } = latest.current
+      const selected = planning ? (planning.target ?? -1) : activeId
       for (const key of ['x', 'y', 'z'] as const) camera[key] += (target.current[key] - camera[key]) * k
       scale = baseScale() * camera.z
       const home = project(game.stars[0]),
         size = 330 * scale
       const pts = game.stars.map(project)
-      const hover = mouse && !drag ? pick(mouse) : undefined
-      el.style.cursor = drag ? 'grabbing' : hover ? 'pointer' : 'grab'
+      const hover = planning?.preview
+        ? game.stars[planning.preview]
+        : mouse && (!drag || sketch)
+          ? sketch
+            ? snap(mouse)
+            : pick(mouse)
+          : undefined
+      el.style.cursor = sketch
+        ? 'crosshair'
+        : drag
+          ? 'grabbing'
+          : hover || (mouse && shipAt(mouse))
+            ? 'pointer'
+            : 'grab'
+      ships = []
       ctx.clearRect(0, 0, w, h)
       ctx.drawImage(clouds, home.x - size / 2, home.y - size / 2, size, size)
       ctx.font = '11px Consolas, "Microsoft YaHei", sans-serif'
@@ -229,7 +307,7 @@ export default function Chart(props: Props) {
       ctx.setLineDash([5, 5])
       circle(ctx, home.x, home.y, game.radius * scale, '#70e2ff65', '#1368841a')
       ctx.fillStyle = '#93e2f2cf'
-      if (game.radius * scale > 68)
+      if (game.radius * scale > 68 && (!planning || w > 600))
         ctx.fillText('观测边界  ' + game.radius + ' 光年', home.x + 6, home.y + game.radius * scale - 8)
       if (hover?.id) {
         ctx.beginPath()
@@ -237,6 +315,45 @@ export default function Chart(props: Props) {
         ctx.lineTo(pts[hover.id].x, pts[hover.id].y)
         ctx.strokeStyle = '#b0e7ff8a'
         ctx.stroke()
+      }
+      if (planning) {
+        if (origin.current)
+          origin.current.style.transform =
+            'translate(' + Math.round(home.x) + 'px,' + Math.round(home.y) + 'px) translate(-50%,-50%)'
+        const routeTarget =
+          sketch && moved && mouse
+            ? hover?.id
+              ? pts[hover.id]
+              : mouse
+            : planning.preview && !planning.tracking
+              ? pts[planning.preview]
+              : selected > 0 && !planning.tracking
+                ? pts[selected]
+                : null
+        if (routeTarget) {
+          ctx.save()
+          ctx.beginPath()
+          ctx.moveTo(home.x, home.y)
+          ctx.lineTo(routeTarget.x, routeTarget.y)
+          ctx.strokeStyle = '#4af5d8'
+          ctx.shadowColor = '#2abfdb'
+          ctx.shadowBlur = 10
+          ctx.lineWidth = 2
+          ctx.setLineDash([9, 6])
+          ctx.lineDashOffset = -time / 48
+          ctx.stroke()
+          ctx.setLineDash([])
+          const t = (time % 2200) / 2200
+          circle(
+            ctx,
+            home.x + t * (routeTarget.x - home.x),
+            home.y + t * (routeTarget.y - home.y),
+            3.5,
+            '#8bffe2',
+            'white',
+          )
+          ctx.restore()
+        }
       }
       for (const route of game.routes) {
         const p = pts[route.to],
@@ -267,6 +384,11 @@ export default function Chart(props: Props) {
         ctx.strokeStyle = col
         ctx.lineWidth = 1.6
         ctx.stroke()
+        if (t > 0)
+          ships.push({
+            p: { x: start.x + t * (dest.x - start.x), y: start.y + t * (dest.y - start.y) },
+            id: route.to,
+          })
         if (t > 0) {
           ctx.translate(start.x + t * (dest.x - start.x), start.y + t * (dest.y - start.y))
           ctx.rotate(Math.atan2(dest.y - start.y, dest.x - start.x))
@@ -330,7 +452,14 @@ export default function Chart(props: Props) {
         }
         const r = (s.id === 0 ? 6 : signal ? 5 : s.type === 3 ? 3.8 : 2.9) * Math.min(1.55, camera.z ** 0.45)
         star(ctx, pts[s.id], r * (1 + 0.08 * Math.sin(time * 0.001 + s.id)), spectra[s.type][1])
-        if (!chosen && !s.report && (scale < 3.5 || s.id > Math.min(100, 16 * camera.z ** 2))) continue
+        if (planning && w < 600 && s.id && !chosen && !marked && !planning.ids.includes(s.id)) continue
+        if (
+          !chosen &&
+          !s.report &&
+          !planning?.ids.includes(s.id) &&
+          (scale < 3.5 || s.id > Math.min(100, 16 * camera.z ** 2))
+        )
+          continue
         const baseName =
           s.name +
           (game.world.colonies.includes(s.id)
@@ -339,33 +468,35 @@ export default function Chart(props: Props) {
               ? ' · 矿场'
               : '')
         const label =
-          baseName +
-          (layer === '资源'
-            ? s.report?.richness
-              ? ' · ' +
-                s.report.richness +
-                '%' +
-                (eligible(game.world, s.id, distance(s, game.stars[0]), s.report.richness) ? ' ◇' : '')
-              : ''
-            : layer === '军事'
-              ? s.report?.tech
-                ? ' · 科技 ' + s.report.tech
-                : ''
-              : layer === '外交'
-                ? game.world.allies.includes(s.id)
-                  ? ' · 盟友'
-                  : game.contacts.includes(s.id)
-                    ? ' · 接触'
-                    : signal
-                      ? ' · 协议未知'
-                      : ''
-                : s.id === 0
-                  ? game.world.nomad
-                    ? ' · 遗址'
-                    : ' · 母星'
-                  : signal
-                    ? ' · 信号源'
-                    : '')
+          planning && w < 600
+            ? s.name
+            : baseName +
+              (layer === '资源'
+                ? s.report?.richness
+                  ? ' · ' +
+                    s.report.richness +
+                    '%' +
+                    (eligible(game.world, s.id, distance(s, game.stars[0]), s.report.richness) ? ' ◇' : '')
+                  : ''
+                : layer === '军事'
+                  ? s.report?.tech
+                    ? ' · 科技 ' + s.report.tech
+                    : ''
+                  : layer === '外交'
+                    ? game.world.allies.includes(s.id)
+                      ? ' · 盟友'
+                      : game.contacts.includes(s.id)
+                        ? ' · 接触'
+                        : signal
+                          ? ' · 协议未知'
+                          : ''
+                    : s.id === 0
+                      ? game.world.nomad
+                        ? ' · 遗址'
+                        : ' · 母星'
+                      : signal
+                        ? ' · 信号源'
+                        : '')
         ctx.font = (chosen || signal || !s.id ? 'bold 13' : '12') + 'px "Microsoft YaHei",sans-serif'
         const width = ctx.measureText(label).width
         const l = { x: x - width / 2, y: y + (chosen ? 39 : signal || !s.id ? 31 : 22), w: width }
@@ -378,7 +509,53 @@ export default function Chart(props: Props) {
         ctx.fillText(label, l.x, l.y)
         ctx.shadowBlur = 0
       }
-      if (hover && mouse && !(latest.current.quick && hover.id === selected)) {
+      if (planning) {
+        const spots: Point[] = []
+        markers = []
+        const tight = w < 600 || h < 400
+        const radius = tight ? 13 : 17
+        const pad = tight ? 55 : 84
+        const reserved = planning.target && !planning.tracking ? 95 : 48
+        const badges = planning.target ? [planning.target] : planning.ids
+        for (const [i, id] of badges.entries()) {
+          const p = pts[id],
+            node = pins.current[i]
+          if (!node) continue
+          const visible = p.x > 0 && p.y > 0 && p.x < w && p.y < h
+          node.hidden = !visible
+          if (!visible) continue
+          const spread = tight ? 29 : 43
+          const opts = [-1, 1].flatMap((s) =>
+            [1, -1].map((f) => ({ x: p.x + f * spread, y: p.y + s * spread })),
+          )
+          const clamp = (p: Point) => ({
+            x: Math.max(radius + 4, Math.min(w - radius - (tight ? 45 : 78), p.x)),
+            y: Math.max(pad, Math.min(h - reserved, p.y)),
+          })
+          const penalty = (v: Point) =>
+            [...spots, home, ...badges.map((j) => pts[j])].reduce(
+              (sum, o) => sum + Math.max(0, 2 * radius + 10 - distance(v, o)),
+              0,
+            )
+          const pos = opts.map(clamp).sort((a, b) => penalty(a) - penalty(b))[0]
+          spots.push(pos)
+          markers.push({ p: pos, id })
+          node.style.transform =
+            'translate(' + Math.round(pos.x) + 'px,' + Math.round(pos.y) + 'px) translate(-50%,-50%)'
+          ctx.save()
+          ctx.strokeStyle = '#67f3d6a3'
+          ctx.lineWidth = 1.25
+          ctx.beginPath()
+          ctx.moveTo(p.x, p.y)
+          ctx.lineTo(pos.x, pos.y)
+          ctx.stroke()
+          circle(ctx, p.x, p.y, 12, '#6ff7db')
+          ctx.globalAlpha = 0.9 - (time % 1700) / 2000
+          circle(ctx, p.x, p.y, 12 + (time % 1700) / 125, '#65ffd8')
+          ctx.restore()
+        }
+      }
+      if (hover && mouse && !planning?.preview && !(latest.current.quick && hover.id === selected)) {
         const d = distance(hover, game.stars[0])
         const label =
           hover.name +
@@ -428,11 +605,43 @@ export default function Chart(props: Props) {
   return (
     <div className="chart">
       <canvas aria-label="星图" ref={canvas} />
+      {props.planning && (
+        <div className="map-pins">
+          <div className="home-handle" ref={origin} />
+          {(props.planning.target ? [props.planning.target] : props.planning.ids).map((id, i) => (
+            <button
+              className={'map-pin' + (props.planning?.target ? ' chosen' : '')}
+              ref={(node) => {
+                pins.current[i] = node
+              }}
+              aria-label={'定位' + props.game.stars[id].name}
+              onMouseEnter={() => {
+                if (!props.planning?.target) props.planning?.highlight(id)
+              }}
+              onMouseLeave={() => props.planning?.highlight(null)}
+              onFocus={() => {
+                if (!props.planning?.target) props.planning?.highlight(id)
+              }}
+              onBlur={() => props.planning?.highlight(null)}
+              data-highlight={props.planning?.preview === id}
+              key={id}
+              onClick={() => (props.planning?.target ? frameCourse.current() : props.onPick(id))}
+            >
+              {props.planning?.target ? <LocateFixed /> : i + 1}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="chart-title">
-        <b>本地星区</b>
+        <b>{props.planning?.caption ?? '本地星区'}</b>
         <small>星图编号　{seed}</small>
       </div>
       <div className="maptools">
+        {props.planning && (
+          <button title="重看航线" onClick={() => frameCourse.current()}>
+            <LocateFixed />
+          </button>
+        )}
         <button
           title="返回母星"
           onClick={() => {

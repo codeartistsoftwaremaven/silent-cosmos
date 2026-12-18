@@ -17,7 +17,6 @@
   overscroll-behavior: contain;
 }
 .dock-tabs,
-.shortcuts,
 .time-controls,
 .directory {
   display: grid;
@@ -100,7 +99,9 @@
 .objective {
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 18px;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: var(--line);
 }
 .objective small {
   display: block;
@@ -136,78 +137,12 @@
 .reopen svg:last-child {
   margin-left: auto;
 }
-.turn-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.turn-actions div {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-  font-size: 13px;
-  color: #8da9bf;
-  padding: 10px;
-  border: 1px dashed #6283a345;
-  border-radius: 3px;
-}
-.turn-actions span {
-  font:
-    13px Consolas,
-    monospace;
-  color: #7396ac;
-}
-.turn-actions .spent {
-  color: #94e7ce;
-  border: 1px solid #69bba748;
-  background: #133b3b6b;
-}
-.turn-actions svg {
-  height: 16px;
-  width: 16px;
-  flex: none;
-}
-.shortcuts {
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-  margin-top: 12px;
-}
-.shortcuts button,
-.directory button {
-  gap: 6px;
-  border: var(--line);
-  border-radius: 3px;
-  font-size: 13px;
-  color: #bfdaea;
-  padding: 9px 0;
-}
-.shortcuts svg,
-.desk-info svg {
-  width: 16px;
-  height: 16px;
-  color: #8fbcd4;
-}
-.desk-info,
 .report {
   justify-content: flex-start;
   width: 100%;
   text-align: left;
   font-size: 13px;
   padding: 5px 0;
-}
-.desk-info {
-  margin-top: 20px;
-  padding-top: 14px;
-  border-top: var(--line);
-  color: #cfe5f5;
-  letter-spacing: 1px;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-.desk-info span {
-  margin-left: auto;
-  font-size: 12px;
-  color: #84b6cd;
 }
 .report {
   align-items: baseline;
@@ -271,7 +206,8 @@
   box-shadow: 0 0 9px #87ebd942;
 }
 .time-controls {
-  grid-template-columns: 1.25fr 1fr 1.9fr;
+  position: relative;
+  grid-template-columns: 1fr 2.4fr;
   gap: 6px;
 }
 .time-controls button {
@@ -381,12 +317,6 @@
     padding: 5px;
     font-size: 12px;
   }
-  .shortcuts {
-    margin-top: 9px;
-  }
-  .shortcuts button {
-    padding: 7px 0;
-  }
   .desk-clock {
     padding: 7px 12px 9px;
   }
@@ -401,10 +331,6 @@
   .desk-notice {
     padding: 6px 12px;
     font-size: 13px;
-  }
-  .desk-info {
-    margin-top: 12px;
-    padding-top: 10px;
   }
 }
 @media (max-width: 860px) and (orientation: landscape) {

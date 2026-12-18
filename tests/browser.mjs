@@ -23,8 +23,9 @@ try {
   })
   const btn = (name) => p.getByRole('button', { name, exact: typeof name === 'string' }).first()
   const click = async (name) => {
+    if (name === '下一事件' && !(await btn(name).isVisible())) await btn('快进').click()
     if (
-      ['文明', '科研', '舰队', '外交', '情报', '遗迹', '防线', '顾问', '日志'].includes(name) &&
+      ['星系', '文明', '科研', '舰队', '外交', '情报', '遗迹', '防线', '顾问', '日志'].includes(name) &&
       !(await btn(name).isVisible())
     )
       await btn('全部操作').click()
@@ -140,13 +141,16 @@ try {
   await p.getByTitle('收起', { exact: true }).click()
   await click('指挥台')
   if (await p.locator('.decision').count()) {
+    await click('快进')
     assert(await p.getByTitle('自动推进').isDisabled())
+    await click('快进')
     const remaining = await p.locator('.clock-readout').innerText()
     assert.match(await title.innerText(), /让城市熄灯一夜/)
     await click('采纳建议')
     assert.equal(await p.locator('.decision').count(), 0)
     assert.equal(await p.locator('.clock-readout').innerText(), remaining)
   }
+  await click('快进')
   await p.getByTitle('自动推进').click()
   await p.waitForTimeout(2000)
   const stop = p.getByTitle('停止自动推进')
@@ -219,6 +223,7 @@ try {
   await size(1366, 768)
   await seed()
   await click(/暂时忽略/)
+  await click('情报')
   await click(/手动调谐信号/)
   const range = p.getByLabel('频率', { exact: true })
   await range.focus()
@@ -227,6 +232,7 @@ try {
   for (let i = 0; i < 100 && (await p.getByRole('button', { name: /锁定信号/ }).isDisabled()); i++)
     await p.keyboard.press('ArrowRight')
   await click(/锁定信号/)
+  await click('指挥台')
   await p
     .getByText(/锁定第 1 段/)
     .first()

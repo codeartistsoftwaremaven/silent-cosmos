@@ -37,6 +37,7 @@ import './council.css'
 import { Relics, Defense } from './Frontier'
 import './frontier.css'
 import './desk.css'
+import './expedition.css'
 
 const freshSeed = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
 function Tools() {
@@ -117,7 +118,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 1.6.0 <span /> 顾问通讯
+        版本 1.7.0 <span /> 星图行动
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -348,8 +349,14 @@ function Guide() {
         暂停。点击日志可定位事件。
       </p>
       <p>
-        在星图中央翻看顾问建议。采纳会执行指令或进入对应玩法。拒绝只收起这一条，不会扣费。点「查看星图」收起整组建议，随时可从指挥台重新打开。两条指令用完后点「推进
-        10 年」。按 C 返回指挥台，点星体或名称查看星系，按 1 至 6 切换面板，按 H 回到母星。星图可双指缩放。
+        在星图中央翻看顾问建议。采纳会执行指令或进入对应玩法。拒绝只收起这一条，不会扣费。点「星图行动」或按
+        M，点击星图编号，或从太阳系拖到恒星预览航线。确认派遣才消耗资源。按 Esc 返回列表，按 C
+        回到指挥台。两条指令用完后点「推进 10 年」。按 1 至 6 切换面板，按 H 回到母星。星图可双指缩放。
+      </p>
+      <h4>测绘与开发</h4>
+      <p>
+        探测器抵达后还要等待数据传回。首次测绘距离至少 24 或 48 光年的恒星分别多得 12 或 25 科研。收到第
+        1、3、5 份不同星系的报告还有阶段奖励。点击回传报告，可根据已知情报继续开发或联络。
       </p>
       <p>
         琥珀色临时提案通常间隔三至五回合，只在当回合有效，不占指令。高风险方案会列出成功率，二十年后揭晓结果，有些还会开启续篇。手动调谐让两条波形吻合后，可省去解析脉冲的能源与科研费用。
@@ -459,7 +466,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 1.6.0　·　顾问通讯
+              版本 1.7.0　·　星图行动
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />
@@ -528,17 +535,23 @@ function App() {
       if (e.key === 'Escape') {
         if (s.quick) s.pick(null)
         else if (s.modal) close()
+        else if (s.panel === 'plot') s.waypoint === null ? s.tab('bridge') : s.plot(s.sector)
         else if (s.game && !s.game.ending) s.open('pause')
       }
       if (s.game && !s.modal && !s.game.ending && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.code === 'KeyR') s.open('relic')
         if (e.code === 'KeyD') s.open('defense')
         if (e.code === 'KeyC') s.tab('bridge')
+        if (e.code === 'KeyM') s.plot('survey')
         if (e.code === 'KeyH') s.select(0, true)
         const panel = (['star', 'civil', 'research', 'fleet', 'diplo', 'intel'] as const)[Number(e.key) - 1]
         if (panel && (panel !== 'diplo' || s.game.world.full)) s.tab(panel)
       }
-      if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.closest('.advice-screen'))
+      if (
+        e.code === 'Space' &&
+        e.target instanceof HTMLButtonElement &&
+        e.target.closest('.advice-screen,.planning,.speed-menu')
+      )
         return
       if (e.code === 'Space' && s.game && !s.modal && !e.repeat && !(e.target instanceof HTMLInputElement)) {
         e.preventDefault()

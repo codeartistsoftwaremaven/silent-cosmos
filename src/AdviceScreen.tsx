@@ -108,7 +108,15 @@ function Terms({ g, step }: { g: PublicGame; step: Advice }) {
   )
 }
 
-export function AdviceScreen({ g, deck }: { g: PublicGame; deck: AdviceState }) {
+export function AdviceScreen({
+  g,
+  deck,
+  explore,
+}: {
+  g: PublicGame
+  deck: AdviceState
+  explore: () => void
+}) {
   const { open, command, build, research, decision, deploy, next } = useGame()
   const { current: step, count, index } = deck
   const accept = () => {
@@ -165,7 +173,7 @@ export function AdviceScreen({ g, deck }: { g: PublicGame; deck: AdviceState }) 
         <div className="transmission-bar">
           <Radio /> <b>{urgent ? '紧急通讯' : '顾问通讯'}</b>
           <small>{g.year} 年</small>
-          <button onClick={deck.hide} aria-label="收起建议，查看星图">
+          <button onClick={explore} aria-label="收起建议，查看星图">
             <Orbit />
             查看星图
           </button>

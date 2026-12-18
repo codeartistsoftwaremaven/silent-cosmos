@@ -1,3 +1,4 @@
+import type { Sector, Mission } from './navigation'
 import { restore, ignite, plot, type Sketch, type Solution } from './engine/relics'
 import { prepare, type Deployment } from './engine/defense'
 import { resolveDecision } from './engine/decisions'
@@ -37,12 +38,27 @@ type Overlay =
   | 'relic'
   | 'defense'
   | null
-export type Panel = 'bridge' | 'all' | 'star' | 'civil' | 'research' | 'intel' | 'fleet' | 'diplo' | null
+export type Panel =
+  | 'plot'
+  | 'bridge'
+  | 'all'
+  | 'star'
+  | 'civil'
+  | 'research'
+  | 'intel'
+  | 'fleet'
+  | 'diplo'
+  | null
 type Slots = Partial<Record<Slot, Game>>
 type Store = {
   game?: PublicGame
   slots: Slots
   selected: number
+  mission: Mission | null
+  setMission: (m: Mission) => void
+  sector: Sector
+  waypoint: number | null
+  plot: (sector: Sector, id?: number) => void
   focus: number
   quick: boolean
   decision: (index: number) => void
@@ -115,7 +131,9 @@ export const useGame = create<Store>((set, get) => {
       game: visible(g),
       modal: g.first ? 'signal' : keep,
       ...(old && g.year !== old.year ? { panel: 'bridge' as const } : {}),
-      ...(reset ? { selected: 1, panel: 'bridge' as const, focus: 0 } : {}),
+      ...(reset
+        ? { selected: 1, panel: 'bridge' as const, focus: 0, sector: 'survey' as const, waypoint: null }
+        : {}),
     })
     void persist('auto', g)
   }
@@ -140,6 +158,21 @@ export const useGame = create<Store>((set, get) => {
     tune: (frequency, phase) => {
       if (state) show(decodeManual(state, frequency, phase))
     },
+    mission: null,
+    setMission: (mission) => set({ mission }),
+    sector: 'survey',
+    waypoint: null,
+    plot: (sector, id) =>
+      set((s) => ({
+        panel: 'plot',
+        sector,
+        mission: null,
+        waypoint: id ?? null,
+        selected: id ?? s.selected,
+        quick: false,
+        message: '',
+        modal: null,
+      })),
     pick: (id) => {
       if (id === null) {
         if (get().quick) set({ quick: false, panel: 'bridge' })
