@@ -37,6 +37,8 @@ import { useGame, type Panel } from './store'
 import { costs, orders, production, type Order, type PublicGame } from './engine/simulation'
 import { branches, fragments, projects, researchCost, type Project } from './engine/campaign'
 import { distance, spectra, transit } from './engine/galaxy'
+import { ColonyDesk } from './ColonyDesk'
+import { colonyName, facilities, type Facility } from './engine/colony'
 import { Flight } from './Interactions'
 import { ContactCard } from './Council'
 import { AdviceScreen, useAdvice, type AdviceState } from './AdviceScreen'
@@ -108,6 +110,7 @@ function Readout({ game: g }: { game: PublicGame }) {
   const s = g.stars[selected],
     d = distance(s, g.stars[0]),
     report = s.report
+  const colony = g.world.colonies.includes(selected)
   return (
     <>
       <div className="portrait" style={{ color: spectra[s.type][1] }}>
@@ -136,11 +139,13 @@ function Readout({ game: g }: { game: PublicGame }) {
               ? g.world.nomad
                 ? '方舟'
                 : '人类'
-              : !report
-                ? '观测盲区'
-                : report.tech
-                  ? '科技 ' + report.tech + ' 级'
-                  : '未发现'}
+              : colony
+                ? '人类殖民地'
+                : !report
+                  ? '观测盲区'
+                  : report.tech
+                    ? '科技 ' + report.tech + ' 级'
+                    : '未发现'}
           </b>
         </div>
         {selected > 0 && (
@@ -159,7 +164,9 @@ function Readout({ game: g }: { game: PublicGame }) {
           <ChevronRight />
         </button>
       )}
-      {selected ? (
+      {colony ? (
+        <ColonyDesk g={g} id={selected} />
+      ) : selected ? (
         <>
           {g.routes
             .filter((r) => r.to === selected)
@@ -255,6 +262,18 @@ function Sidebar({ game: g }: { game: PublicGame }) {
                 </>
               )}
             </div>
+            {w.colonies.length > 0 && (
+              <>
+                <h4>人类殖民地</h4>
+                {w.colonies.map((id) => (
+                  <button key={id} className="row" onClick={() => select(id, true)}>
+                    {colonyName(g, id)}
+                    <small>管理领地</small>
+                    <ChevronRight />
+                  </button>
+                ))}
+              </>
+            )}
             <Action id="plant" />
             <Action id="station" />
             <Action id="silence" />
@@ -283,7 +302,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
                   <button
                     className="act tech"
                     key={i}
-                    disabled={h.used.length >= 2 || n >= 3 || h.energy < 20 || h.science < cost}
+                    disabled={n >= 3 || h.energy < 20 || h.science < cost}
                     onClick={() => research(i)}
                   >
                     <span>
@@ -314,24 +333,30 @@ function Sidebar({ game: g }: { game: PublicGame }) {
             )}
           </>
         )}
-        {panel === 'diplo' && (
-          <>
-            <h3>{s.name}</h3>
-            <p>
-              {w.allies.includes(selected)
-                ? '同盟关系'
-                : g.contacts.includes(selected)
-                  ? '已建立双向接触'
-                  : '尚未建立联系'}
-              　·　盟友 {w.allies.length} / 3
-            </p>
-            <ContactCard g={g} id={selected} />
-            <Action id="signal" />
-            <Action id="trade" />
-            <Action id="ally" />
-            <p>结盟需要先发信，收到回应后交换技术，再提议结盟。所有往来都受光速限制。</p>
-          </>
-        )}
+        {panel === 'diplo' &&
+          (w.colonies.includes(selected) ? (
+            <>
+              <h3>{s.name}</h3>
+              <ColonyDesk g={g} id={selected} />
+            </>
+          ) : (
+            <>
+              <h3>{s.name}</h3>
+              <p>
+                {w.allies.includes(selected)
+                  ? '同盟关系'
+                  : g.contacts.includes(selected)
+                    ? '已建立双向接触'
+                    : '尚未建立联系'}
+                　·　盟友 {w.allies.length} / 3
+              </p>
+              <ContactCard g={g} id={selected} />
+              <Action id="signal" />
+              <Action id="trade" />
+              <Action id="ally" />
+              <p>结盟需要先发信，收到回应后交换技术，再提议结盟。所有往来都受光速限制。</p>
+            </>
+          ))}
         {panel === 'intel' && (
           <>
             <h3>深空信号</h3>
@@ -341,12 +366,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
                   {fragments[w.decode - 1] ?? '天苑四原始信号尚未解析。'}　{w.decode}/3
                 </p>
                 {w.decode < 3 && (
-                  <button
-                    className="row manual-tune"
-                    aria-label="手动调谐信号"
-                    onClick={() => open('tune')}
-                    disabled={h.used.length >= 2}
-                  >
+                  <button className="row manual-tune" aria-label="手动调谐信号" onClick={() => open('tune')}>
                     <AudioLines />
                     手动调谐<small>免能源与科研</small>
                   </button>
@@ -362,7 +382,12 @@ function Sidebar({ game: g }: { game: PublicGame }) {
                 <button className="row" key={s.id} onClick={() => select(s.id, true)}>
                   {s.name}
                   <small>
-                    {s.report!.tech ? '科技 ' + s.report!.tech + ' 级' : '无人'} · {s.report!.year} 年
+                    {w.colonies.includes(s.id)
+                      ? '人类殖民地'
+                      : s.report!.tech
+                        ? '科技 ' + s.report!.tech + ' 级'
+                        : '无人'}{' '}
+                    · {s.report!.year} 年
                   </small>
                 </button>
               ))}
@@ -476,7 +501,7 @@ function Notices({ g }: { g: PublicGame }) {
         <button className="desk-notice decision" onClick={() => open('decision')}>
           <RadioTower />
           <span>
-            <small>临时提案{incidents[id].sequel ? ' · 故事续篇' : ''}　不占指令 · 推进将放弃</small>
+            <small>临时提案{incidents[id].sequel ? ' · 故事续篇' : ''}　推进将放弃</small>
             {incidents[id].title}
           </span>
           <ChevronRight />
@@ -510,13 +535,17 @@ function Bridge({
   const follow = g.decisions.followup
   const used = g.human.used
   const labels = { relic: '遗迹复原', beacon: '灯塔点火', prepare: '防线部署', ...orders }
-  const done = used.map((key) =>
-    key in projects
-      ? projects[key as Project][0]
-      : key === 'research' && g.world.full
-        ? '科技研究'
-        : labels[key as keyof typeof labels],
-  )
+  const done = used
+    .slice(-2)
+    .map((key) =>
+      key in facilities
+        ? facilities[key as Facility].name
+        : key in projects
+          ? projects[key as Project][0]
+          : key === 'research' && g.world.full
+            ? '科技研究'
+            : labels[key as keyof typeof labels],
+    )
   const flight = g.routes.slice().sort((a, b) => a.due - b.due)[0]
   const scan = recentScan(g)
   const report = scan?.target !== undefined ? g.stars[scan.target] : undefined
@@ -524,7 +553,7 @@ function Bridge({
     (e) => e.level !== 'info' && e.year > g.year - 10 && e !== scan && e !== g.log.at(-1),
   )
   const urgent = g.decisions.current !== null || !!threat(g)
-  const finish = used.length === 2 || deck.short
+  const finish = deck.short
   const title =
     g.decisions.current !== null
       ? '决定如何回应提案'
@@ -540,9 +569,7 @@ function Bridge({
   return (
     <section className="scroll bridge" key={g.year}>
       <div className="next-task" aria-live="polite">
-        <small>
-          {urgent ? '优先处理' : finish ? '下一步' : '下一步　·　第 ' + (used.length + 1) + ' 条指令'}
-        </small>
+        <small>{urgent ? '优先处理' : '下一步'}</small>
         <h3>{title}</h3>
         <p>
           {finish && !urgent
@@ -556,7 +583,7 @@ function Bridge({
         {!!used.length && (
           <div className="turn-actions">
             <Check />
-            已执行　{done.join('、')}
+            {used.length > 2 ? '最近两项' : '已执行'}　{done.join('、')}
           </div>
         )}
       </div>
@@ -581,6 +608,12 @@ function Bridge({
             <ChevronRight />
           </button>
         )
+      )}
+      {g.world.colonies.length > 0 && (
+        <button className="map-link colony-link" onClick={() => plot('colonies')}>
+          <Landmark />
+          管理殖民地 · {g.world.colonies.length} 处<ChevronRight />
+        </button>
       )}
       {deck.reviewable && !deck.visible && (
         <button className="reopen" onClick={deck.review}>
@@ -708,8 +741,16 @@ export function Hud({ game: g }: { game: PublicGame }) {
             onPick={(id) => {
               if (planning && id !== 0) {
                 if (id === null) plot(sector)
-                else plot(sector === 'flight' && !g.routes.some((r) => r.to === id) ? 'survey' : sector, id)
-              } else if (id && panel === 'bridge') plot('survey', id)
+                else if (g.world.colonies.includes(id) && sector !== 'flight') plot('colonies', id)
+                else
+                  plot(
+                    sector === 'colonies' || (sector === 'flight' && !g.routes.some((r) => r.to === id))
+                      ? 'survey'
+                      : sector,
+                    id,
+                  )
+              } else if (id && panel === 'bridge')
+                plot(g.world.colonies.includes(id) ? 'colonies' : 'survey', id)
               else pick(id)
             }}
             quick={quick}
@@ -732,10 +773,14 @@ export function Hud({ game: g }: { game: PublicGame }) {
                   : waypoint
                     ? sector === 'flight'
                       ? '在途任务 · 点击空白处返回'
-                      : '点击其他星体可更换目标'
-                    : ids.length
-                      ? '点击编号，或从太阳系拖到目标'
-                      : '点击星体查看可用行动'}
+                      : g.world.colonies.includes(waypoint)
+                        ? '人类领地 · 点击星体切换目标'
+                        : '点击其他星体可更换目标'
+                    : sector === 'colonies'
+                      ? '选择人类殖民地，安排建设'
+                      : ids.length
+                        ? '点击编号，或从太阳系拖到目标'
+                        : '点击星体查看可用行动'}
               </div>
               <LaunchBar g={g} />
             </>
@@ -809,11 +854,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
                   <span>
                     回合　{Math.min(turns, (g.year - 2400) / 10 + 1)} / {turns}
                   </span>
-                  <span>
-                    剩余指令　{2 - g.human.used.length} / 2{' '}
-                    <i className={g.human.used.length < 2 ? 'lit' : ''} />
-                    <i className={!g.human.used.length ? 'lit' : ''} />
-                  </span>
+                  <span>已执行 {g.human.used.length} 次　·　不限次数</span>
                 </div>
                 <div className="time-controls">
                   {auto ? (
@@ -858,7 +899,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
                   )}
 
                   <button
-                    className={'next' + (g.human.used.length < 2 || pending ? ' secondary' : '')}
+                    className={'next' + ((!deck.short && deck.visible) || pending ? ' secondary' : '')}
                     onClick={() => {
                       setSpeedMenu(false)
                       setAuto(false)

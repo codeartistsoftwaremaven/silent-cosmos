@@ -69,11 +69,7 @@ export function Decision() {
             </small>
             <h3>{item.title}</h3>
           </div>
-          <small>
-            本回合有效
-            <br />
-            不占指令
-          </small>
+          <small>本回合有效</small>
         </div>
         <p>{item.body}</p>
         {g.world.beacon > 0 && item.choices.some((c) => c.now.exposure || c.later?.exposure) && (
@@ -192,8 +188,8 @@ export function Tuner() {
               ? '增加相位 ↑'
               : '降低相位 ↓'}
       </small>
-      <button className="wide" disabled={!ready || g.human.used.length >= 2} onClick={() => tune(f, p)}>
-        锁定信号　·　消耗 1 指令
+      <button className="wide" disabled={!ready} onClick={() => tune(f, p)}>
+        锁定信号　·　免费
       </button>
     </div>
   )

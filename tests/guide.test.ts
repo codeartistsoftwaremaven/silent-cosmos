@@ -20,13 +20,13 @@ const hint = (g: Game, goal: Goal = 'survive') =>
     id in projects ? projectBlock(g, id as Project, target) : blocked(g, id as Order, target),
   )
 
-test('指挥台在同一回合更新建议和花费，指令用尽后结束建议', () => {
+test('指挥台在同一回合更新建议和花费，两次行动后仍可研究', () => {
   const g = start()
   expect(hint(g)).toMatchObject({ id: 'plant', cost: [15, 35, 0] })
   const next = issue(g, 'plant')
   expect(hint(next)).toMatchObject({ id: 'station', cost: [30, 40, 12] })
   const done = issue(next, 'station')
-  expect(hint(done).kind).toBe('wait')
+  expect(hint(done)).toMatchObject({ kind: 'study', index: 0 })
   expect(hint(advance(done))).toMatchObject({ kind: 'study', index: 0 })
   expect(hint(decide(createGame(702451, true), 'signal'))).toMatchObject({ id: 'silence' })
 })
@@ -86,7 +86,7 @@ test('只在付不起任何合法操作时提示，免费静默和调谐都算�
   expect(short(g)).toBe(false)
   g.world.decode = 3
   g.human.used = ['plant', 'station']
-  expect(short(g)).toBe(false)
+  expect(short(g)).toBe(true)
   expect(list(g)).toHaveLength(0)
 })
 test('一颗星系的指令在途，其他星系仍可发信，只要有任一可执行操作就不提示', () => {
@@ -96,11 +96,14 @@ test('一颗星系的指令在途，其他星系仍可发信，只要有任一�
   expect(blocked(g, 'signal', 1)).toBeTruthy()
   expect(short(g)).toBe(false)
   g.human.used = ['silence']
+  expect(short(g)).toBe(false)
+  expect(issue(g, 'signal', 2).human.silent).toBe(false)
+  for (const star of g.stars.slice(2)) g.queue.push({ ...g.queue[0], kind: 'signal', to: star.id, from: 0 })
   expect(short(g)).toBe(true)
   g.human.energy = 18
   expect(short(g)).toBe(false) // 月背遗迹仍可复原
 })
-test('不占指令的提案、可用防线和研究路线也参与资源判断', () => {
+test('临时提案、可用防线和研究路线也参与资源判断', () => {
   const g = emptyBudget()
   g.decisions.current = 0
   expect(short(g)).toBe(false)
@@ -114,6 +117,8 @@ test('不占指令的提案、可用防线和研究路线也参与资源判断',
   g.human.matter = 0
   g.human.used = ['silence']
   g.human.energy = 20
+  for (const star of g.stars.slice(1))
+    g.queue.push({ kind: 'signal', to: star.id, from: 0, tech: 1, threat: 0, sent: 2419, due: 2450 })
   g.world.relics.push({ id: 0, year: g.year, module: 'lens' })
   expect(short(g)).toBe(true)
   g.human.science = 30

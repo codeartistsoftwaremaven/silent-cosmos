@@ -175,8 +175,6 @@ type Field = {
 }
 export function relicBlock(g: Field, boost: boolean) {
   if (g.ending || g.first || g.world.relics.length >= chapters.length) return '当前不可用'
-  if (g.human.used.length >= 2) return '本回合指令已用尽'
-  if (g.human.used.includes('relic')) return '每回合可复原一处'
   if (g.human.energy < energyCost(g.world.relics.length)) return '能源不足'
   if (boost && g.human.matter < 25) return '超频需要 25 物质'
 }
@@ -247,8 +245,6 @@ export function beaconBlock(g: Field) {
   if (g.year > 2900) return '剩余时间不足 100 年'
   if (g.world.relics.length < chapters.length || g.world.decode < 3 || g.human.stations < 2)
     return '尚未完成准备'
-  if (g.human.used.includes('silence')) return '本回合已进入静默'
-  if (g.human.used.length >= 2) return '本回合指令已用尽'
   if (
     g.human.energy < beaconCost.energy ||
     g.human.matter < beaconCost.matter ||

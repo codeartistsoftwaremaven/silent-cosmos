@@ -195,16 +195,6 @@
 .clock-readout span {
   gap: 5px;
 }
-.clock-readout i {
-  width: 13px;
-  height: 6px;
-  background: #304859;
-  transform: skew(-18deg);
-}
-.clock-readout .lit {
-  background: #87ebd9;
-  box-shadow: 0 0 9px #87ebd942;
-}
 .time-controls {
   position: relative;
   grid-template-columns: 1fr 2.4fr;

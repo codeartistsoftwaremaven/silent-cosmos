@@ -4,7 +4,7 @@ import { costs, orders, type PublicGame } from './engine/simulation'
 import { surveyBonus } from './engine/survey'
 import { eligible } from './engine/relics'
 
-export type Sector = 'survey' | 'industry' | 'contact' | 'flight'
+export type Sector = 'survey' | 'industry' | 'contact' | 'flight' | 'colonies'
 export type Mission = 'probe' | 'scout' | 'mine' | 'colony' | 'settle' | 'trade' | 'ally' | 'signal'
 export type Route = PublicGame['routes'][number]
 export const surveyInFlight = (g: PublicGame, id: number) =>
@@ -61,10 +61,12 @@ export function missionsAt(g: PublicGame, id: number, sector: Sector): Mission[]
   return [...survey, ...industry, ...comms]
 }
 export function targets(g: PublicGame, sector: Sector): number[] {
+  if (sector === 'colonies') return g.world.colonies.slice()
   if (sector === 'flight') return [...new Set([...g.routes].sort((a, b) => a.due - b.due).map((r) => r.to))]
   const d = (id: number) => distance(g.stars[0], g.stars[id])
   const near = g.stars
     .slice(1)
+    .filter((s) => !g.world.colonies.includes(s.id))
     .map((s) => s.id)
     .sort((a, b) => d(a) - d(b))
   if (sector === 'industry') return near.filter((i) => g.stars[i].report?.tech === 0 || onMap(g, i))
@@ -81,6 +83,10 @@ export function targets(g: PublicGame, sector: Sector): number[] {
   return [...new Set([...choices, ...unknown])].slice(0, 3)
 }
 export function destinationSummary(g: PublicGame, id: number, sector: Sector) {
+  if (sector === 'colonies') {
+    const n = g.world.settlements[id]?.work.length ?? 0
+    return n ? n + ' 项在建' : '管理领地'
+  }
   if (sector === 'flight') {
     const flight = g.routes.find((r) => r.to === id)
     return flight ? eta(g, flight) : '任务结束'

@@ -6,7 +6,7 @@ import { resolveDecision } from '../src/engine/decisions'
 import { decodeManual, channel } from '../src/engine/receiver'
 
 const start = () => decide(createGame(702451, true), 'ignore')
-it('调谐命中消耗一次指令，不收科研费用，错误调谐不扣费', () => {
+it('同一回合可以连续调谐三段，不收科研费用，错误调谐不扣费', () => {
   const g = start()
   expect(decodeManual(g, 0, 0)).toBe(g)
   const ch = channel(g.seed, 0)
@@ -18,8 +18,8 @@ it('调谐命中消耗一次指令，不收科研费用，错误调谐不扣费'
   const c2 = channel(g.seed, 1),
     c3 = channel(g.seed, 2)
   const second = decodeManual(next, c2.frequency, c2.phase)
-  expect(decodeManual(second, c3.frequency, c3.phase)).toBe(second)
-  const complete = decodeManual(advance(second), c3.frequency, c3.phase)
+  const complete = decodeManual(second, c3.frequency, c3.phase)
+  expect(complete.human.used).toEqual(['decode', 'decode', 'decode'])
   expect(complete.world.decode).toBe(3)
   expect(decodeManual(complete, 0, 0)).toBe(complete)
 })

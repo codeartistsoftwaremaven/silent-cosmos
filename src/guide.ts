@@ -67,7 +67,6 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
     cost: projects[id].slice(1, 4) as number[],
     title: projects[id][0] + (target ? ' → ' + g.stars[target].name : ''),
   })
-  if (h.used.length >= 2) return wait('本回合两条指令已用完。推进后结算产出，恢复两条指令。')
   const wave = threat(g)
   if (wave) {
     const plan = wave.from ? 'evacuate' : 'shelter'
@@ -195,9 +194,5 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
   if (w.full && w.guards < 2 && !can('guard')) return project('guard', '常驻母星防线，抵消 18 点入侵损伤。')
   if (!h.silent && h.exposure >= 16 && !can('silence'))
     return order('silence', '关闭主动广播，降低暴露度。', 'farid')
-  return wait(
-    g.routes.length
-      ? '推进时间，等待在途任务并积累资源。剩余指令可以留空。'
-      : '推进时间以积累资源，等待新报告。剩余指令可以留空。',
-  )
+  return wait(g.routes.length ? '推进时间，等待在途任务并积累资源。' : '推进时间以积累资源，等待新报告。')
 }

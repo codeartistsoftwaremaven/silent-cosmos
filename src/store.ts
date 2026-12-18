@@ -1,3 +1,4 @@
+import { commission, renameColony, type Facility } from './engine/colony'
 import type { Sector, Mission } from './navigation'
 import { restore, ignite, plot, type Sketch, type Solution } from './engine/relics'
 import { prepare, type Deployment } from './engine/defense'
@@ -67,6 +68,8 @@ type Store = {
   volume: number
   message: string
   storageError: boolean
+  rename: (id: number, name: string) => void
+  construct: (id: number, kind: Facility) => void
   build: (key: Project, target?: number) => void
   research: (i: number) => void
   start: (seed: number, full: boolean) => void
@@ -189,6 +192,12 @@ export const useGame = create<Store>((set, get) => {
     can: (k, target = get().selected) =>
       state &&
       (k in projects ? projectBlock(state, k as Project, target) : blocked(state, k as Order, target)),
+    rename: (id, name) => {
+      if (state) show(renameColony(state, id, name))
+    },
+    construct: (id, kind) => {
+      if (state) show(commission(state, id, kind))
+    },
     build: (key, target = get().selected) => {
       if (state) show(project(state, key, target))
     },

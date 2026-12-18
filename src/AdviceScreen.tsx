@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsRight,
-  CircleDashed,
   Orbit,
   Radio,
   Zap,
@@ -62,7 +61,7 @@ function Terms({ g, step }: { g: PublicGame; step: Advice }) {
       <div className="offer-terms">
         <div>
           <b>立即</b>
-          {effectsLabel(c.now)}　·　不占指令
+          {effectsLabel(c.now)}
         </div>
         {c.later && (
           <div>
@@ -87,9 +86,7 @@ function Terms({ g, step }: { g: PublicGame; step: Advice }) {
   }
   return (
     <div className="offer-cost">
-      <span>
-        <CircleDashed />1 指令
-      </span>
+      {!step.cost.some(Boolean) && <span>免费</span>}
       {step.cost.map((n, i) => {
         const Icon = [Zap, Box, Atom][i]
         return n > 0 ? (
@@ -99,10 +96,8 @@ function Terms({ g, step }: { g: PublicGame; step: Advice }) {
           </span>
         ) : null
       })}
-      {step.kind === 'open' && (
-        <small>
-          {step.id === 'tune' ? '锁定后扣除' : g.world.relics.length === 4 ? '点火时扣除' : '选定升级后扣除'}
-        </small>
+      {step.kind === 'open' && step.id !== 'tune' && (
+        <small>{g.world.relics.length === 4 ? '点火时扣除' : '选定升级后扣除'}</small>
       )}
     </div>
   )
@@ -226,11 +221,12 @@ export function AdviceScreen({
               <span>1 / 1</span>
             )}
           </div>
-          <button className="decline" onClick={deck.decline} title="本回合收起这条建议，不消耗指令">
+          <button className="decline" onClick={deck.decline} title="本回合收起这条建议，不扣资源">
             <X />
             拒绝建议
           </button>
           <button
+            key={adviceId(step)}
             className="adopt"
             onClick={accept}
             title={step.kind === 'open' ? '打开操作界面' : '执行' + step.title}

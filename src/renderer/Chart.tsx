@@ -417,6 +417,7 @@ export default function Chart(props: Props) {
       const candidates = [...game.stars].sort(
         (a, b) =>
           Number(b.id === selected) - Number(a.id === selected) ||
+          Number(game.world.colonies.includes(b.id)) - Number(game.world.colonies.includes(a.id)) ||
           Number(!!b.report) - Number(!!a.report) ||
           a.id - b.id,
       )
@@ -425,8 +426,19 @@ export default function Chart(props: Props) {
         if (x < 0 || x > w || y < 0 || y > h) continue
         const chosen = s.id === selected,
           marked = s.id === hover?.id,
-          signal = s.id > 0 && s.report?.tech
-        const color = signal ? '#ffbd6b' : '#8feafa'
+          owned = game.world.colonies.includes(s.id),
+          signal = !owned && s.id > 0 && s.report?.tech
+        const color = owned ? '#7bf7cb' : signal ? '#ffbd6b' : '#8feafa'
+        if (owned) {
+          ctx.save()
+          ctx.strokeStyle = color
+          ctx.lineWidth = 1.7
+          ctx.beginPath()
+          for (let j = 0; j <= 6; j++)
+            ctx.lineTo(x + 14 * Math.sin((j * Math.PI) / 3), y - 14 * Math.cos((j * Math.PI) / 3))
+          ctx.stroke()
+          ctx.restore()
+        }
         if (signal || s.id === 0) {
           const t = (time % 2800) / 2800
           ctx.globalAlpha = 1 - t
@@ -452,7 +464,8 @@ export default function Chart(props: Props) {
         }
         const r = (s.id === 0 ? 6 : signal ? 5 : s.type === 3 ? 3.8 : 2.9) * Math.min(1.55, camera.z ** 0.45)
         star(ctx, pts[s.id], r * (1 + 0.08 * Math.sin(time * 0.001 + s.id)), spectra[s.type][1])
-        if (planning && w < 600 && s.id && !chosen && !marked && !planning.ids.includes(s.id)) continue
+        if (planning && w < 600 && s.id && !owned && !chosen && !marked && !planning.ids.includes(s.id))
+          continue
         if (
           !chosen &&
           !s.report &&
@@ -463,13 +476,13 @@ export default function Chart(props: Props) {
         const baseName =
           s.name +
           (game.world.colonies.includes(s.id)
-            ? ' · 殖民地'
+            ? ' · ' + (game.world.settlements[s.id]?.name ?? '殖民地')
             : game.world.mines.includes(s.id)
               ? ' · 矿场'
               : '')
         const label =
           planning && w < 600
-            ? s.name
+            ? (game.world.settlements[s.id]?.name ?? s.name)
             : baseName +
               (layer === '资源'
                 ? s.report?.richness
@@ -497,13 +510,13 @@ export default function Chart(props: Props) {
                       : signal
                         ? ' · 信号源'
                         : '')
-        ctx.font = (chosen || signal || !s.id ? 'bold 13' : '12') + 'px "Microsoft YaHei",sans-serif'
+        ctx.font = (chosen || owned || signal || !s.id ? 'bold 13' : '12') + 'px "Microsoft YaHei",sans-serif'
         const width = ctx.measureText(label).width
         const l = { x: x - width / 2, y: y + (chosen ? 39 : signal || !s.id ? 31 : 22), w: width }
         if (labels.some((b) => l.x < b.x + b.w + 9 && l.x + l.w > b.x - 9 && Math.abs(l.y - b.y) < 19))
           continue
         labels.push({ ...l, id: s.id })
-        ctx.fillStyle = chosen || signal || !s.id ? color : s.report ? '#c2dcf2' : '#8199b2'
+        ctx.fillStyle = chosen || owned || signal || !s.id ? color : s.report ? '#c2dcf2' : '#8199b2'
         ctx.shadowBlur = 4
         ctx.shadowColor = '#000'
         ctx.fillText(label, l.x, l.y)
@@ -562,7 +575,11 @@ export default function Chart(props: Props) {
           '  ·  ' +
           d.toFixed(1) +
           ' 光年' +
-          (d && w > 550 ? '   /   探测器 ' + transit(d, game.speed) + ' 年抵达' : '')
+          (game.world.colonies.includes(hover.id)
+            ? ' · ' + (game.world.settlements[hover.id]?.name ?? '人类殖民地')
+            : d && w > 550
+              ? '   /   探测器 ' + transit(d, game.speed) + ' 年抵达'
+              : '')
         ctx.font = '13px "Microsoft YaHei", sans-serif'
         const width = ctx.measureText(label).width + 26
         const x = Math.min(w - width - 4, mouse.x + 18),

@@ -9,6 +9,8 @@ import {
   Rocket,
   Telescope,
 } from 'lucide-react'
+import { ColonyDesk, ColonyBanner } from './ColonyDesk'
+import { colonyName } from './engine/colony'
 import { useGame } from './store'
 import { distance, spectra, transit } from './engine/galaxy'
 import { grants } from './engine/survey'
@@ -24,16 +26,18 @@ import {
   type Sector,
 } from './navigation'
 
-const modes = { survey: '测绘', industry: '开发', contact: '联络', flight: '在途' }
+const modes = { survey: '测绘', industry: '开发', colonies: '殖民地', contact: '联络', flight: '在途' }
 const prompts = {
   survey: '选择一颗星进行测绘',
   industry: '寻找可开发的星系',
+  colonies: '管理人类殖民地',
   contact: '选择联络对象',
   flight: '追踪在途任务',
 }
 const empty = {
   survey: '暂无新目标。也可以点击其他恒星。',
   industry: '未收到可用报告。先测绘一颗近星。',
+  colonies: '研究「文明工程」第 1 级后，在「开发」中对已探明的无人星系派遣殖民舰。收到回执即可建设。',
   contact: '目前还没有收到文明信号。',
   flight: '目前没有在途任务。',
 }
@@ -95,7 +99,7 @@ export function PlanPanel({
         <>
           <div className="mission-filters">
             {(Object.keys(modes) as Sector[]).map((k) =>
-              k === 'industry' && !g.world.full ? null : (
+              (k === 'industry' || k === 'colonies') && !g.world.full ? null : (
                 <button key={k} aria-pressed={sector === k} onClick={() => plot(k)}>
                   {modes[k]}
                 </button>
@@ -110,9 +114,11 @@ export function PlanPanel({
                 ? '近星回传更快，远星首次测绘有额外科研。'
                 : sector === 'industry'
                   ? '以已送达的报告为准。可派采矿船、殖民舰或复原光谱。'
-                  : sector === 'contact'
-                    ? '已收到信号的星系可发信。确认双向接触后可交换技术。'
-                    : '选择任务，在星图上查看航线和进度。'}
+                  : sector === 'colonies'
+                    ? '点击领地查看产出，建设电站、精炼厂或研究院。'
+                    : sector === 'contact'
+                      ? '已收到信号的星系可发信。确认双向接触后可交换技术。'
+                      : '选择任务，在星图上查看航线和进度。'}
           </p>
           {ids.map((i, n) => {
             const s = positions[i],
@@ -130,8 +136,9 @@ export function PlanPanel({
               >
                 <span>{n < 3 ? n + 1 : <MapPin />}</span>
                 <div>
-                  <strong>{s.name}</strong>
+                  <strong>{sector === 'colonies' ? colonyName(g, i) : s.name}</strong>
                   <small>
+                    {sector === 'colonies' ? s.name + ' · ' : ''}
                     {info.d.toFixed(1)} 光年
                     {sector === 'survey' && info.bonus > 0 ? ' · 首测 +' + info.bonus + ' 科研' : ''}
                   </small>
@@ -143,8 +150,8 @@ export function PlanPanel({
           })}
           {sector === 'survey' && <SurveyGoal g={g} />}
           {sector !== 'survey' && !ids.length && (
-            <button className="map-link" onClick={() => plot('survey')}>
-              去测绘
+            <button className="map-link" onClick={() => plot(sector === 'colonies' ? 'industry' : 'survey')}>
+              {sector === 'colonies' ? '前往开发' : '去测绘'}
               <ChevronRight />
             </button>
           )}
@@ -191,16 +198,14 @@ export function PlanPanel({
                       )}
                     </div>
                   ))}
-                <p>
-                  {g.human.used.length === 2
-                    ? '指令已用完。点击下方「推进 10 年」继续航行。'
-                    : '任务已出发。可以继续下令，或推进 10 年。'}
-                </p>
+                <p>任务已出发。可以继续下令，或推进 10 年。</p>
                 <button className="map-link" onClick={() => plot('survey')}>
                   <Crosshair />
                   选择其他目标
                 </button>
               </div>
+            ) : g.world.colonies.includes(id) ? (
+              <ColonyDesk g={g} id={id} />
             ) : (
               <>
                 <div className="intel-strip">
@@ -286,7 +291,7 @@ function MissionChoice({ g, id, sector, can }: Props) {
         {info.bonus > 0 ? ' 首次测绘额外获得 ' + info.bonus + ' 科研。' : ''}
       </p>
       <div className="fuel">
-        <span>消耗 1 条指令</span>
+        <span>{kind === 'signal' && g.human.silent ? '发信将解除静默' : '确认派遣时扣费'}</span>
         <span>暴露 +{info.exposure}</span>
       </div>
       {reason && (
@@ -300,6 +305,7 @@ function MissionChoice({ g, id, sector, can }: Props) {
 export function LaunchBar({ g }: { g: PublicGame }) {
   const { waypoint: id, sector, mission, can, command, build, plot } = useGame()
   if (id === null || sector === 'flight') return null
+  if (g.world.colonies.includes(id)) return <ColonyBanner key={id} g={g} id={id} />
   const { kind, info } = missionFor(g, id, sector, mission)
   const reason = can(kind, id)
   const launch = () => {
@@ -324,11 +330,7 @@ export function LaunchBar({ g }: { g: PublicGame }) {
       >
         <Rocket />
         <span>
-          {g.human.used.length === 2
-            ? '本回合指令已用完'
-            : ['mine', 'colony', 'scout'].includes(kind)
-              ? '派遣' + info.label
-              : info.label}
+          {['mine', 'colony', 'scout'].includes(kind) ? '派遣' + info.label : info.label}
           <small>
             <Price value={info.price} />
           </small>

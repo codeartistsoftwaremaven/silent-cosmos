@@ -69,7 +69,6 @@ export function planBlock(g: View, wave: Warning, plan: Plan) {
   if (wave.plan) return '已有预案'
   if ((wave.from === 0) !== (plan === 'shelter' || plan === 'harvest')) return '不适用'
   if (!wave.from && wave.due - g.year > 20) return '提前 20 年可部署'
-  if (g.human.used.length >= 2) return '本回合指令已用尽'
   if (g.human.energy < plans[plan].energy || g.human.matter < plans[plan].matter) return '储备不足'
 }
 export type Deployment = { from: number; due: number; plan: Plan }

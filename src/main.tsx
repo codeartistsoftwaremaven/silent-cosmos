@@ -118,7 +118,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 1.7.1 <span /> 星图行动
+        版本 1.8.0 <span /> 殖民地建设
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -216,7 +216,7 @@ function Signal() {
       </button>
       <button className="row" onClick={() => choose('ignore')}>
         <Telescope />
-        暂时忽略 <small>保留指令</small>
+        暂时忽略 <small>稍后再处理</small>
       </button>
     </>
   )
@@ -271,7 +271,8 @@ function Pause() {
   )
 }
 function SystemView() {
-  const { game, selected } = useGame()
+  const { game, selected, plot } = useGame()
+  const owned = game!.world.colonies.includes(selected)
   const s = game!.stars[selected],
     count = 3 + (s.id % 5)
   return (
@@ -281,6 +282,7 @@ function SystemView() {
         {Array.from({ length: count }, (_, i) => (
           <span
             key={i}
+            className={owned && i === 1 ? 'inhabited' : undefined}
             style={{
               width: ((i + 1) * 88) / count + '%',
               animationDuration: 12 + i * 9 + 's',
@@ -295,6 +297,11 @@ function SystemView() {
         {spectra[s.type][0]}　·　{count} 条模拟行星轨道　·　
         {s.report?.richness ? '资源丰度 ' + s.report.richness + '%' : '资源尚未探明'}
       </p>
+      {owned && (
+        <button className="wide" onClick={() => plot('colonies', selected)}>
+          管理殖民星 · {game!.world.settlements[selected]?.name ?? s.name + ' II'}
+        </button>
+      )}
     </>
   )
 }
@@ -345,31 +352,36 @@ function Guide() {
     <>
       <h4>时间与行动</h4>
       <p>
-        每回合 10 年，最多执行两次指令，可直接推进。滚轮缩放，拖动平移，双击恒星查看轨道。空格推进，Esc
+        每回合 10 年，行动不限次数，资源足够即可继续下令。滚轮缩放，拖动平移，双击恒星查看轨道。空格推进，Esc
         暂停。点击日志可定位事件。
       </p>
       <p>
         在星图中央翻看顾问建议。采纳会执行指令或进入对应玩法。拒绝只收起这一条，不会扣费。点「星图行动」或按
         M，点击星图编号，或从太阳系拖到恒星预览航线。确认派遣才消耗资源。按 Esc 返回列表，按 C
-        回到指挥台。两条指令用完后点「推进 10 年」。按 1 至 6 切换面板，按 H 回到母星。星图可双指缩放。
+        回到指挥台。准备好后点「推进 10 年」。按 1 至 6 切换面板，按 H 回到母星。星图可双指缩放。
       </p>
       <h4>测绘与开发</h4>
       <p>
         探测器抵达后还要等待数据传回。首次测绘距离至少 24 或 48 光年的恒星分别多得 12 或 25 科研。收到第
         1、3、5 份不同星系的报告还有阶段奖励。点击回传报告，可根据已知情报继续开发或联络。
       </p>
+      <h4>殖民地建设</h4>
       <p>
-        琥珀色临时提案通常间隔三至五回合，只在当回合有效，不占指令。高风险方案会列出成功率，二十年后揭晓结果，有些还会开启续篇。手动调谐让两条波形吻合后，可省去解析脉冲的能源与科研费用。
+        完整战役中，先研究文明工程第 1
+        级，派遣殖民舰到已探明的无人星系。收到回执后，从「星图行动」中的「殖民地」选择星球。可连续安排电站、精炼厂或研究院，各有三级。下令时扣费，建设消息往返各走一段光程，收到回执后提高每回合产量。
+      </p>
+      <p>
+        琥珀色临时提案通常间隔三至五回合，只在当回合有效。高风险方案会列出成功率，二十年后揭晓结果，有些还会开启续篇。手动调谐让两条波形吻合后，可省去解析脉冲的能源与科研费用。
       </p>
       <p>下一事件会跳过空闲回合，遇到任务抵达、提案、警报或重要报告时停止，一次最多五回合。</p>
       <h4>顾问与联络</h4>
       <p>
-        在「全部操作」中点「顾问」可查看本回合建议。临时提案中点击不同头像可以对比理由，亮边标出当前顾问支持的方案。查看意见不会消耗指令。收到外星领袖回信后，在星系或顾问团内可阅读译文。旅程结束时，点击复盘中的人物即可查看完整档案。
+        在「全部操作」中点「顾问」可查看本回合建议。临时提案中点击不同头像可以对比理由，亮边标出当前顾问支持的方案。查看意见免费。收到外星领袖回信后，在星系或顾问团内可阅读译文。旅程结束时，点击复盘中的人物即可查看完整档案。
       </p>
       <h4>遗迹与防线</h4>
       <p>
         按 R
-        打开遗迹。从蓝色起点出发，点击相邻格，按编号接通所有核心，再到达金色终点。点击已走过的格子可撤回。复原消耗一条指令，每章永久保留一件装置。观测站、探测器和侦察舰可以带回更多光谱。
+        打开遗迹。从蓝色起点出发，点击相邻格，按编号接通所有核心，再到达金色终点。点击已走过的格子可撤回。每章永久保留一件装置。观测站、探测器和侦察舰可以带回更多光谱。
       </p>
       <p>
         按 D
@@ -466,7 +478,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 1.7.1　·　星图行动
+              版本 1.8.0　·　殖民地建设
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />
@@ -531,6 +543,7 @@ function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const s = useGame.getState()
+      if (e.target instanceof HTMLInputElement && e.target.closest('.colony-banner')) return
       if (e.target instanceof HTMLSelectElement && e.key !== 'Escape') return
       if (e.key === 'Escape') {
         if (s.quick) s.pick(null)

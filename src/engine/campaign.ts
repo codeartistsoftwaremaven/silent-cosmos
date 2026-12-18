@@ -1,3 +1,4 @@
+import type { Settlement } from './colony'
 import { tideLoss, type Warning, type Plan } from './defense'
 import { has, type Discovery, type Sketch } from './relics'
 import { targetFromReports } from './ai'
@@ -38,6 +39,7 @@ export function initCampaign(full: boolean) {
     full,
     levels: [0, 0, 0, 0, 0, 0],
     colonies: [] as number[],
+    settlements: {} as Partial<Record<number, Settlement>>,
     mines: [] as number[],
     guards: 0,
     ark: false,
@@ -92,7 +94,6 @@ export function projectBlock(g: Game, key: Project, id: number) {
     l = w.levels
   const [, e, m, s] = projects[key]
   if (!w.full || g.ending || g.first) return '当前不可用'
-  if (h.used.length >= 2) return '本回合指令已用尽'
   if (missions.includes(key)) {
     if (!id || !g.stars[id]) return '请选择目标星系'
     if (g.queue.some((p) => p.kind === key && p.to === id && !p.from)) return '已在途中'
@@ -111,7 +112,8 @@ export function projectBlock(g: Game, key: Project, id: number) {
   if (['colony', 'mine', 'settle'].includes(key) && !w.colonies.includes(id) && g.known[id]?.tech !== 0)
     return '需要探明无人星系'
   if (key === 'attack' && (!g.known[id]?.tech || w.allies.includes(id))) return '需要未结盟的文明目标'
-  if ((key === 'trade' || key === 'ally') && h.used.includes('silence')) return '本回合已进入静默'
+  if (w.colonies.includes(id) && ['attack', 'trade', 'ally', 'scout'].includes(key))
+    return '己方殖民地，请直接管理'
   if (key === 'trade' && !g.contacts.includes(id)) return '需要双向接触'
   if (key === 'ally' && (!w.traded.includes(id) || w.allies.includes(id))) return '需要已交换技术的非盟友'
   if ((key === 'ark' && w.ark) || (key === 'dyson' && w.dyson)) return '已建成'
@@ -155,15 +157,7 @@ export function develop(game: Game, index: number) {
   const n = game.world.levels[index],
     h = game.human,
     cost = researchCost(h.tech, n)
-  if (
-    !game.world.full ||
-    game.first ||
-    game.ending ||
-    h.used.length >= 2 ||
-    !(n < 3) ||
-    h.science < cost ||
-    h.energy < 20
-  )
+  if (!game.world.full || game.first || game.ending || !(n < 3) || h.science < cost || h.energy < 20)
     return game
   const g = structuredClone(game)
   const leap = n < 2 && random(g) < 0.12 + Math.min(0.2, g.world.traded.length * 0.05)
@@ -266,7 +260,7 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
       source +
         {
           mined: '矿场上线',
-          colonized: '殖民成功',
+          colonized: '殖民成功，可在星图的「殖民地」中建设设施。',
           victory: '远征胜利',
           goods: '交付技术资料，科研 +90',
           pact: '接受同盟条约',

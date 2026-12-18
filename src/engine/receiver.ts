@@ -19,7 +19,6 @@ export function decodeManual(game: Game, frequency: number, phase: number) {
     stage >= fragments.length ||
     game.first ||
     game.ending ||
-    game.human.used.length >= 2 ||
     match(game.seed, stage, frequency, phase) < 94
   )
     return game

@@ -1,3 +1,4 @@
+import { facilityTypes, construction } from './engine/colony'
 import { opinions, type Adviser } from './advisers'
 import { branches, missions, projects, researchCost, type Project } from './engine/campaign'
 import { incidents, insufficient } from './engine/decisions'
@@ -47,7 +48,7 @@ function proposals(g: PublicGame): Proposal[] {
 export function resourceShortage(g: PublicGame, can: Check) {
   const h = g.human,
     w = g.world
-  if (g.first || g.ending || h.used.length >= 2 || manual(g)) return false
+  if (g.first || g.ending || manual(g)) return false
   const current = g.decisions.current
   if (current !== null && incidents[current].choices.some((c) => !insufficient(h, c))) return false
   let unaffordable = false
@@ -62,6 +63,8 @@ export function resourceShortage(g: PublicGame, can: Check) {
   }
   if ((Object.keys(orders) as Order[]).some(possible)) return false
   if (w.full) {
+    if (w.colonies.some((id) => facilityTypes.some((k) => available(construction(g, id, k).reason))))
+      return false
     for (const n of w.levels) {
       if (n >= 3) continue
       if (h.energy >= 20 && h.science >= researchCost(h.tech, n)) return false
@@ -86,7 +89,6 @@ export function adviceForTurn(g: PublicGame, goal: Goal, can: Check): Advice[] {
   const list: Advice[] = proposals(g)
   const h = g.human,
     w = g.world
-  if (h.used.length >= 2) return list
   const normal: Advice[] = []
   const add = (step: Advice) => {
     if (!normal.some((a) => adviceId(a) === adviceId(step))) normal.push(step)

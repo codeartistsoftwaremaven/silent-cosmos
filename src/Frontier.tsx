@@ -196,7 +196,7 @@ function Circuit({ g, id, onDone }: { g: PublicGame; id: number; onDone: () => v
           {boost ? '关闭超频' : '超频 +3 电'}{' '}
           <small>{boost && !trace(board, path, false) ? '关闭将重置路径' : '提交时消耗 25 物质'}</small>
         </button>
-        <div className="relic-price">选一项即复原　·　{energyCost(stage)} 能源 / 1 指令</div>
+        <div className="relic-price">选一项即复原　·　{energyCost(stage)} 能源</div>
         {chapter.options.map((module) => (
           <button
             key={module}
@@ -291,7 +291,7 @@ function Archive({ g, back }: { g: PublicGame; back: () => void }) {
       )}
       {w.full && !w.beacon && (
         <button className="wide" disabled={!!block} onClick={ignite}>
-          点燃灯塔　{block ?? '消耗 1 指令'}
+          点燃灯塔　{block ?? '开始广播'}
           <ArrowRight />
         </button>
       )}
@@ -422,7 +422,7 @@ export function Defense() {
           <small>赵衡　/　舰队司令</small>
           <p>
             当前稳定度 {g.human.stability}%，人口 {g.human.population} 亿。
-            {waves.length ? '每次威胁可部署一项预案，占用一条指令，抵达时生效。' : '目前没有收到来袭警报。'}
+            {waves.length ? '每次威胁可部署一项预案，抵达时生效。' : '目前没有收到来袭警报。'}
           </p>
         </div>
       </div>

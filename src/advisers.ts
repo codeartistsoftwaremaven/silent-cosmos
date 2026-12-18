@@ -75,11 +75,7 @@ export function briefing(key: Adviser, g: PublicGame) {
   switch (key) {
     case 'lin':
       if (w.full && w.decode < 3)
-        return (
-          '天苑四的信号还有 ' +
-          (3 - w.decode) +
-          ' 段没读懂。给我一条指令，我可以在情报台手动调谐，省下能源和科研点。'
-        )
+        return '天苑四的信号还有 ' + (3 - w.decode) + ' 段没读懂。我可以在情报台手动调谐，省下能源和科研点。'
       if (h.stations < 2)
         return '目前我们看得清 ' + g.radius + ' 光年内的天空。再建一座深空观测站，能把边界推远十四光年。'
       return '把距离和报告年份放在一起看。再好的望远镜，也只能告诉我们那里曾经发生了什么。'

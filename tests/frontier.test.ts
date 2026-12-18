@@ -114,7 +114,7 @@ it('复原验证实际路径、资源、已到达情报、章节与指令，同�
   low.human.energy = 17
   expect(restore(low, first)).toBe(low)
   const busy = issue(issue(start(), 'plant'), 'station')
-  expect(restore(busy, first)).toBe(busy)
+  expect(restore(busy, first).human.used).toEqual(['plant', 'station', 'relic'])
 })
 it('警告送达前无法查看或下令，部署后仅拦截一次，同年复数目标彼此独立', () => {
   let g = start()

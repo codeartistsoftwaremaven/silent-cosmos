@@ -89,9 +89,15 @@ export async function load(slot: Slot) {
         Object.assign(g.world, { relics: [], sketches: {}, scans, beacon: 0, warnings, tidePlan: null })
         g.version = 5
       }
+      if (g?.version === 5 && g.world) {
+        g.world.settlements = {}
+        g.version = 6
+      }
       if (
         g &&
-        (g.version !== 5 ||
+        (g.version !== 6 ||
+          !g.world?.settlements ||
+          !Array.isArray(g.world.colonies) ||
           !Array.isArray(g.world?.relics) ||
           !g.world.sketches ||
           !Array.isArray(g.world.warnings) ||

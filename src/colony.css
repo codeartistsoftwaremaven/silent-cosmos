@@ -1,0 +1,235 @@
+.colony-desk {
+  margin: 13px 0 10px;
+}
+.colony-head,
+.facility > div,
+.colony-output,
+.mine-link,
+.building {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.colony-head {
+  font-size: 14px;
+  color: #92edd9;
+  border-top: 1px solid #274557;
+  padding-top: 8px;
+}
+.colony-head svg,
+.facility svg {
+  width: 17px;
+  height: 17px;
+  color: #8debd6;
+}
+.colony-head button {
+  margin-left: auto;
+  color: #a7c7d8;
+  font-size: 12px;
+  padding: 6px;
+  gap: 4px;
+}
+.colony-output {
+  margin-top: 9px;
+  background: linear-gradient(115deg, #113445, #0b2535);
+  border: 1px solid #235369;
+  border-radius: 5px;
+  padding: 10px;
+}
+.colony-output span {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  color: #a4bfd0;
+}
+.colony-output span + span {
+  border-left: var(--line);
+}
+.colony-output b {
+  display: block;
+  color: #9ef5de;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+.colony-desk p {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 10px 0;
+}
+.facility {
+  padding: 10px 0;
+  border-top: var(--line);
+}
+.facility strong {
+  font-weight: 500;
+  font-size: 15px;
+  color: #e2f6ff;
+}
+.facility span,
+.facility small,
+.mine-link small,
+.awaiting {
+  color: #9cbacf;
+  font-size: 12px;
+}
+.facility small {
+  margin-top: 3px;
+  display: block;
+}
+.facility button {
+  margin-left: auto;
+  border: 1px solid #3e7c8d;
+  background: #113749;
+  color: #9de8fa;
+  font-size: 13px;
+  border-radius: 4px;
+  min-width: 76px;
+  padding: 7px 8px;
+}
+.facility small.building {
+  display: flex;
+  color: #e9c48d;
+  gap: 5px;
+}
+.building svg {
+  color: inherit;
+  width: 13px;
+}
+.mine-link {
+  width: 100%;
+  border: var(--line);
+  padding: 10px;
+  font-size: 13px;
+  margin: 7px 0;
+  color: #bfe9f8;
+}
+.mine-link small {
+  margin-left: auto;
+}
+.colony-link {
+  margin-top: 10px;
+}
+@media (max-width: 860px), (max-height: 670px) {
+  .colony-desk {
+    margin-top: 7px;
+  }
+  .colony-output {
+    margin-top: 4px;
+    padding: 5px;
+  }
+  .colony-output b {
+    font-size: 16px;
+  }
+  .facility {
+    padding: 7px 0;
+  }
+  .facility > div {
+    gap: 6px;
+  }
+  .facility button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .colony-desk p {
+    margin: 6px 0;
+  }
+}
+
+.colony-head > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.colony-head button {
+  flex: none;
+}
+.colony-globe {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 25% 20%, #ecfff94f, transparent 35%, #010817ea 76%),
+    url('/ocean.png') center / cover;
+  box-shadow:
+    inset 3px 1px 4px #96fbffcf,
+    0 0 16px #65cddd50;
+}
+.planet-title {
+  flex: 1;
+  min-width: 0;
+}
+.planet-title strong,
+.planet-title small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.colony-banner .rename,
+.colony-banner form button {
+  color: #a3d8ee;
+  padding: 6px;
+  font-size: 13px;
+  flex: none;
+}
+.colony-banner .manage,
+.colony-banner form button:first-of-type {
+  font-size: 14px;
+  background: #87efd8;
+  color: #03283a;
+  border-radius: 4px;
+  flex: none;
+}
+.colony-banner form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.colony-banner input {
+  background: #071829;
+  border: var(--line);
+  padding: 7px;
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.system .inhabited i {
+  width: 13px;
+  top: -7px;
+  background: #8effd9;
+  box-shadow: 0 0 11px #64ebd8;
+}
+.system span.inhabited {
+  border-color: #80ebc793;
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .middle.planning:has(.colony-desk) .command-dock {
+    height: 62%;
+  }
+  .colony-banner .manage,
+  .colony-banner .rename {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .colony-globe {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-height: 640px) and (orientation: portrait) {
+  .middle.planning:has(.colony-desk) .command-dock {
+    height: 57%;
+  }
+  .planning:has(.colony-desk) .plot-tip {
+    display: none;
+  }
+  .planning:has(.colony-desk) .maptools button:nth-child(2),
+  .planning:has(.colony-desk) .maptools button:nth-child(3) {
+    display: none;
+  }
+}

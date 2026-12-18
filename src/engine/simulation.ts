@@ -1,3 +1,4 @@
+import { confirmConstruction, territoryOutput, type Facility } from './colony'
 import { surveyBonus } from './survey'
 import { emptyDecisions, settleDecision, stepDecisions, type Decisions } from './decisions'
 import { attackLoss, nextTide } from './defense'
@@ -87,7 +88,7 @@ export type Civil = {
 export type Entry = { year: number; text: string; level: 'info' | 'alert' | 'good'; target?: number }
 export type Game = {
   world: ReturnType<typeof initCampaign>
-  version: 5
+  version: 6
   decisions: Decisions
   seed: number
   rng: number
@@ -104,7 +105,7 @@ export type Game = {
     stations: number
     tech: number
     silent: boolean
-    used: (Order | Project | 'relic' | 'beacon' | 'prepare')[]
+    used: (Order | Project | Facility | 'relic' | 'beacon' | 'prepare')[]
   }
   aliens: Civil[]
   queue: Packet[]
@@ -148,7 +149,7 @@ export function createGame(seed: number, full = false): Game {
     }
   return {
     world,
-    version: 5,
+    version: 6,
     decisions: emptyDecisions(seed),
     seed,
     rng: state.rng,
@@ -184,12 +185,13 @@ export const viewRadius = (g: Game) =>
   18 + g.human.stations * 14 + 10 * g.world.levels[2] + (has(g.world, 'lens') ? 12 : 0)
 export const probeSpeed = speed
 export function production(h: Game['human'], w: Omit<Game['world'], 'history'>) {
+  const territory = territoryOutput(w)
   return {
     energy:
       26 +
       (has(w, 'solar') ? 20 : 0) +
       w.levels[0] * 8 +
-      w.colonies.length * 5 +
+      territory.energy +
       Number(w.dyson) * 36 +
       h.plants * 14 -
       h.stations * 5 -
@@ -198,15 +200,14 @@ export function production(h: Game['human'], w: Omit<Game['world'], 'history'>) 
       14 +
       (has(w, 'forge') ? 14 : 0) +
       w.levels[5] * 5 +
-      w.mines.length * 6 +
-      w.colonies.length * 5 +
+      territory.matter +
       Math.floor(h.population / 20) +
       h.plants * 2,
     science:
       5 +
       (has(w, 'lab') ? 7 : 0) +
       w.levels[2] * 5 +
-      w.colonies.length * 5 +
+      territory.science +
       h.stations * 4 +
       Math.floor(h.population / 20) +
       h.tech,
@@ -221,12 +222,11 @@ export function blocked(g: Game, order: Order, target: number) {
   const h = g.human
   if (g.world.full && order === 'research') return '请选择科研路线'
   if (g.ending) return '本次旅程已结束'
-  if (h.used.length >= 2) return '本回合指令已用尽'
   if (order === 'probe' || order === 'signal') {
     if (!g.stars[target] || !target) return '请选择太阳系以外的目标'
     if (g.queue.some((p) => p.from === 0 && p.kind === order && p.to === target)) return '前次任务仍在途中'
-    if (order === 'signal' && h.used.includes('silence')) return '本回合已进入静默'
-  } else if (h.used.includes(order)) return '本回合已执行'
+    if (g.world.colonies.includes(target)) return '己方殖民地，请直接管理'
+  }
   if (order === 'silence' && g.world.beacon) return '灯塔正在广播'
   if (order === 'silence' && h.silent) return '已保持静默'
   if (
@@ -458,6 +458,7 @@ export function advance(game: Game) {
     const due = g.queue.filter((p) => p.due === g.year)
     g.queue = g.queue.filter((p) => p.due !== g.year)
     for (const p of due) receive(g, p)
+    confirmConstruction(g)
   }
   g.known[0]!.year = g.year
   if (g.world.relics.length && g.world.relics.length < 4 && !hasSite(game) && hasSite(g))
