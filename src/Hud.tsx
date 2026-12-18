@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import {
-  ArrowDown,
+  MessagesSquare,
+  Check,
   Minimize2,
   Maximize2,
   Atom,
@@ -37,9 +38,9 @@ import { costs, orders, production, type Order, type PublicGame } from './engine
 import { branches, fragments, projects, researchCost, type Project } from './engine/campaign'
 import { distance, spectra, transit } from './engine/galaxy'
 import { Flight } from './Interactions'
-import { ContactCard, Face } from './Council'
-import { council } from './advisers'
-import { guide, objective, threat, type Goal } from './guide'
+import { ContactCard } from './Council'
+import { AdviceScreen, useAdvice, type AdviceState } from './AdviceScreen'
+import { objective, threat, type Goal } from './guide'
 import { incidents } from './engine/decisions'
 import { eligible } from './engine/relics'
 import Chart from './renderer/Chart'
@@ -93,7 +94,9 @@ function Action({ id }: { id: Order | Project }) {
         {isProject ? project[0] : orders[id as Order]}
         <Cost values={isProject ? (project.slice(1, 4) as number[]) : costs[id as Order]} />
       </span>
-      <small>{disabled && disabled !== '需要前置科技' ? disabled : desc}</small>
+      <small>
+        {disabled && disabled !== '需要前置科技' && disabled !== '可用资源不足' ? disabled : desc}
+      </small>
     </button>
   )
 }
@@ -487,30 +490,20 @@ function Notices({ g }: { g: PublicGame }) {
   )
 }
 
-function Bridge({ g, goal, setGoal }: { g: PublicGame; goal: Goal; setGoal: (goal: Goal) => void }) {
-  const { can, command, build, research, open, tab, select } = useGame()
-  const s = guide(g, goal, can),
-    person = council[s.by],
-    follow = g.decisions.followup
-  const decision = g.decisions.current !== null
-  const run = () => {
-    switch (s.kind) {
-      case 'order':
-        command(s.id, s.target)
-        break
-      case 'project':
-        build(s.id, s.target)
-        break
-      case 'study':
-        research(s.index)
-        break
-      case 'open':
-        open(s.id)
-        break
-    }
-  }
-  const waiting = s.kind === 'wait'
-  const showAction = !waiting && !(s.kind === 'open' && s.id === 'defense')
+function Bridge({
+  g,
+  goal,
+  setGoal,
+  deck,
+}: {
+  g: PublicGame
+  goal: Goal
+  setGoal: (goal: Goal) => void
+  deck: AdviceState
+}) {
+  const { open, tab, select } = useGame()
+  const follow = g.decisions.followup
+  const turnLabels = { relic: '遗迹复原', beacon: '灯塔点火', prepare: '防线部署', ...orders }
   const tune = g.world.full && g.world.decode < 3
   return (
     <section className="scroll bridge" key={g.year}>
@@ -527,38 +520,30 @@ function Bridge({ g, goal, setGoal }: { g: PublicGame; goal: Goal; setGoal: (goa
           </select>
         )}
       </div>
-      {!decision && (
-        <div className={'desk-step' + (waiting ? ' done' : '')} aria-live="polite">
-          <div className="briefing">
-            <Face person={s.by} />
-            <div>
-              <small>
-                {person.role} · {person.name}
-              </small>
-              <h3>{waiting ? '可以推进了' : s.title}</h3>
-            </div>
-          </div>
-          <p>{s.reason}</p>
-          {showAction && (
-            <button key={s.title} className="execute" onClick={run}>
-              <span>
-                {s.kind === 'open' ? '前往' : '执行'} · {s.title.split(' → ')[0]}
-              </span>
-              <small>1 指令{s.cost.some((n) => n > 0) && <Cost values={s.cost} />}</small>
-              <ChevronRight />
-            </button>
-          )}
-          {waiting && (
-            <div className="next-hint">
-              点击下方「推进 10 年」
-              <ArrowDown />
-            </div>
-          )}
-        </div>
+      {deck.reviewable && !deck.visible && (
+        <button className="reopen" onClick={deck.review}>
+          <MessagesSquare />
+          {deck.short ? '查看资源提醒' : deck.count ? '查看建议' : '重新听取建议'}
+          <ChevronRight />
+        </button>
       )}
-      {decision && (
-        <p className="pending-tip">先点上方提案选择方案，不占本回合指令。处理后继续安排下一步。</p>
-      )}
+      <div className="turn-actions">
+        {[0, 1].map((i) => {
+          const key = g.human.used[i]
+          return (
+            <div key={i} className={key ? 'spent' : ''}>
+              {key ? <Check /> : <span>0{i + 1}</span>}
+              {key
+                ? key in projects
+                  ? projects[key as Project][0]
+                  : key === 'research' && g.world.full
+                    ? '科技研究'
+                    : turnLabels[key as keyof typeof turnLabels]
+                : '待下令'}
+            </div>
+          )
+        })}
+      </div>
       <div className="shortcuts">
         <button onClick={() => tab('research')}>
           <Atom />
@@ -627,7 +612,6 @@ export function Hud({ game: g }: { game: PublicGame }) {
     focus,
     quality,
     selected,
-
     tab,
     open,
     next,
@@ -640,6 +624,9 @@ export function Hud({ game: g }: { game: PublicGame }) {
   const [goal, setGoal] = useState<Goal>('survive')
   const pending = g.decisions.current !== null || !!threat(g)
   const [auto, setAuto] = useState(false)
+  const deck = useAdvice(g, goal)
+  const displaying =
+    !!panel && (panel === 'bridge' || deck.short) && !auto && !modal && !g.ending && deck.visible
   const [layer, setLayer] = useState('信号')
   useEffect(() => {
     if (!auto) return
@@ -663,7 +650,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
   return (
     <main className="hud">
       <Status g={g} />
-      <div className="middle">
+      <div className={displaying ? 'middle with-advice' : 'middle'}>
         <section className="viewport">
           <Chart
             game={g}
@@ -675,7 +662,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
             layer={layer}
             system={() => open('system')}
           />
-          {panel !== 'bridge' && !modal && message && !storageError && !g.ending && (
+          {panel !== 'bridge' && !displaying && !modal && message && !storageError && !g.ending && (
             <div role="status" className="hud-feedback" key={message}>
               {message}
             </div>
@@ -693,6 +680,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
               </button>
             ))}
           </div>
+          {displaying && <AdviceScreen g={g} deck={deck} />}
         </section>
         <aside className={'command-dock' + (!panel ? ' collapsed' : '')} aria-label="回合指挥台">
           <div className="dock-tabs">
@@ -719,7 +707,15 @@ export function Hud({ game: g }: { game: PublicGame }) {
             <>
               <Notices g={g} />
               {panel === 'bridge' ? (
-                <Bridge g={g} goal={goal} setGoal={setGoal} />
+                <Bridge
+                  g={g}
+                  goal={goal}
+                  deck={deck}
+                  setGoal={(v) => {
+                    deck.reset()
+                    setGoal(v)
+                  }}
+                />
               ) : panel === 'all' ? (
                 <Menu g={g} />
               ) : (

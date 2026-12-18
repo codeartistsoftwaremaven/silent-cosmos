@@ -117,7 +117,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 1.5.0 <span /> 指挥台
+        版本 1.6.0 <span /> 顾问通讯
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -348,9 +348,8 @@ function Guide() {
         暂停。点击日志可定位事件。
       </p>
       <p>
-        指挥台会根据目标给出下一步。先处理临时提案和防线，再执行建议或点「全部操作」自行安排。指令用完后点「推进
-        10 年」。切换目标只改变建议。按 C 返回指挥台，点星体或名称查看星系，按 1 至 6 切换面板，按 H
-        回到母星。星图可双指缩放。
+        在星图中央翻看顾问建议。采纳会执行指令或进入对应玩法。拒绝只收起这一条，不会扣费。点「查看星图」收起整组建议，随时可从指挥台重新打开。两条指令用完后点「推进
+        10 年」。按 C 返回指挥台，点星体或名称查看星系，按 1 至 6 切换面板，按 H 回到母星。星图可双指缩放。
       </p>
       <p>
         琥珀色临时提案通常间隔三至五回合，只在当回合有效，不占指令。高风险方案会列出成功率，二十年后揭晓结果，有些还会开启续篇。手动调谐让两条波形吻合后，可省去解析脉冲的能源与科研费用。
@@ -460,7 +459,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 1.5.0　·　指挥台
+              版本 1.6.0　·　顾问通讯
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />
@@ -539,6 +538,8 @@ function App() {
         const panel = (['star', 'civil', 'research', 'fleet', 'diplo', 'intel'] as const)[Number(e.key) - 1]
         if (panel && (panel !== 'diplo' || s.game.world.full)) s.tab(panel)
       }
+      if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.closest('.advice-screen'))
+        return
       if (e.code === 'Space' && s.game && !s.modal && !e.repeat && !(e.target instanceof HTMLInputElement)) {
         e.preventDefault()
         s.next()

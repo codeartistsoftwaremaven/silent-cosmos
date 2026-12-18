@@ -1,13 +1,13 @@
 import { branches, projects, researchCost, type Project } from './engine/campaign'
-import { outlook, planBlock, plans } from './engine/defense'
+import { outlook, planBlock, plans, type Deployment } from './engine/defense'
 import { distance } from './engine/galaxy'
 import { beaconBlock, beaconCost, eligible, energyCost, relicBlock } from './engine/relics'
 import { costs, orders, type Order, type PublicGame } from './engine/simulation'
 import type { Adviser } from './advisers'
 
 export type Goal = 'survive' | 'lighthouse' | 'ascend'
-type Check = (key: Order | Project, target?: number) => string | undefined
-type Step = {
+export type Check = (key: Order | Project, target?: number) => string | undefined
+export type Step = {
   by: Adviser
   title: string
   reason: string
@@ -16,7 +16,8 @@ type Step = {
   | { kind: 'order'; id: Order; target?: number }
   | { kind: 'project'; id: Project; target?: number }
   | { kind: 'study'; index: number }
-  | { kind: 'open'; id: 'tune' | 'relic' | 'defense' }
+  | { kind: 'open'; id: 'tune' | 'relic' }
+  | { kind: 'deploy'; id: 'defense'; deployment: Deployment }
   | { kind: 'wait' }
 )
 
@@ -72,14 +73,14 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
     const plan = wave.from ? 'evacuate' : 'shelter'
     if (!planBlock(g, wave, plan))
       return {
-        kind: 'open',
+        kind: 'deploy',
         id: 'defense',
-        title: '部署防线',
-        reason: '建议选择「' + plans[plan].title + '」，降低即将到来的损失。',
+        deployment: { from: wave.from, due: wave.due, plan },
+        title: plans[plan].title,
+        reason: (wave.from ? '来袭舰队' : '辐射潮') + '将在 ' + wave.due + ' 年抵达。' + plans[plan].detail,
         by: 'zhao',
         cost: [plans[plan].energy, plans[plan].matter],
       }
-    return wait('防御储备不足。打开防线查看损失估计，或推进以补充资源。')
   }
   const closest = (test: (s: PublicGame['stars'][number]) => boolean) =>
     g.stars

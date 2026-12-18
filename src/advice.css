@@ -1,0 +1,577 @@
+.advice-screen {
+  grid-template-rows: minmax(0, 1fr);
+  --accent: #91eaff;
+  position: absolute;
+  inset: 68px 0 66px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  container-type: inline-size;
+  z-index: 2;
+}
+.transmission,
+.budget-note {
+  position: relative;
+  pointer-events: auto;
+  width: min(88%, 850px);
+  max-height: 100%;
+  min-height: 0;
+  background: linear-gradient(110deg, #102937f7, #081827fa 58%, #0b1c2dfa);
+  border: 1px solid #6eafca96;
+  box-shadow:
+    0 30px 78px #000b,
+    0 0 60px #28537436,
+    inset 0 0 38px #17435b30;
+  border-radius: 5px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #396177 transparent;
+}
+.transmission {
+  border-top: 2px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  scroll-padding-bottom: 80px;
+}
+.transmission.priority {
+  --accent: #fdd495;
+  border-color: #dca95988;
+  border-top-color: var(--accent);
+}
+.transmission-bar,
+.offer-actions,
+.offer-cost,
+.offer-cost span,
+.cycle,
+.budget-note > div {
+  display: flex;
+  align-items: center;
+}
+.transmission-bar {
+  padding: 0 22px;
+  min-height: 53px;
+  gap: 10px;
+  color: var(--accent);
+  border-bottom: var(--line);
+  background: #091726ae;
+}
+.transmission-bar b {
+  font-weight: 500;
+  letter-spacing: 3px;
+  font-size: 15px;
+}
+.transmission-bar > svg {
+  width: 21px;
+}
+.transmission-bar small {
+  font:
+    14px Consolas,
+    'Microsoft YaHei',
+    sans-serif;
+  border-left: var(--line);
+  padding-left: 15px;
+  margin-left: 4px;
+  color: #9bb5c9;
+}
+.transmission-bar button {
+  color: #b1c9db;
+  gap: 7px;
+  font-size: 13px;
+  margin-left: auto;
+  padding: 7px 0 7px 10px;
+}
+.transmission-bar button svg {
+  width: 17px;
+}
+.offer {
+  display: grid;
+  grid-template-columns: 32% minmax(0, 1fr);
+  flex: none;
+}
+.advisor-visual {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #061420;
+  min-height: min(27cqw, 265px);
+  border-right: var(--line);
+}
+.advisor-visual .face {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: auto;
+  box-shadow: none;
+  border-radius: 0;
+  aspect-ratio: 1;
+  mask-image: linear-gradient(black 72%, transparent 100%);
+}
+.advisor-visual:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, #06121ff7 0%, #071321bd 15%, transparent 43%),
+    repeating-linear-gradient(0deg, #0c20301f 0px 1px, transparent 1px 4px);
+  pointer-events: none;
+}
+.advisor-visual > div {
+  position: absolute;
+  bottom: 17px;
+  left: 21px;
+  right: 20px;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  text-shadow: 0 1px 5px #06131f;
+}
+.advisor-visual strong {
+  font-weight: 500;
+  font-size: 24px;
+  letter-spacing: 4px;
+  color: #fff;
+}
+.advisor-visual span:not(.face) {
+  letter-spacing: 2px;
+  font-size: 13px;
+  color: #bfdaeb;
+}
+.advisor-visual svg {
+  height: 30px;
+  width: 31px;
+  grid-column: 2;
+  grid-row: 1/3;
+  color: var(--accent);
+}
+.offer-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: clamp(20px, 3.3cqw, 36px);
+}
+.offer-type,
+.offer-type button {
+  color: var(--accent);
+  font-size: 14px;
+  letter-spacing: 2px;
+}
+.offer-type button {
+  padding: 0;
+  gap: 5px;
+  letter-spacing: 1px;
+}
+.offer-type svg {
+  height: 16px;
+}
+.offer-content h2 {
+  font-size: clamp(24px, 3.45cqw, 36px);
+  line-height: 1.36;
+  color: #f0f7fe;
+  margin: 8px 0 0;
+  letter-spacing: 1px;
+  font-weight: 600;
+}
+.offer-content p {
+  font-size: clamp(15px, 1.8cqw, 19px);
+  line-height: 1.72;
+  margin: 12px 0 21px;
+  color: #c0d6e8;
+}
+.offer-cost,
+.offer-terms {
+  border-top: var(--line);
+  padding-top: 16px;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+}
+.offer-cost span {
+  color: #d6e4f1;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: clamp(13px, 1.55cqw, 16px);
+}
+.offer-cost svg {
+  width: 17px;
+  height: 17px;
+  color: var(--ice);
+}
+.offer-cost span:first-child svg {
+  color: #9ae7c9;
+}
+.offer-cost .lucide-zap {
+  color: var(--amber);
+}
+.offer-cost small {
+  font-size: 13px;
+  color: #99bbd0;
+}
+.offer-terms {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #d8e6eb;
+}
+.offer-terms b {
+  color: var(--accent);
+  margin-right: 12px;
+  font-weight: 500;
+}
+.offer-actions {
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  z-index: 2;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 17px 23px;
+  border-top: var(--line);
+  background: #091a2a;
+}
+.offer-actions .cycle {
+  margin-right: auto;
+  gap: 10px;
+  color: #b6d2e2;
+  font:
+    15px Consolas,
+    monospace;
+}
+.cycle button {
+  border: var(--line);
+  height: 36px;
+  width: 36px;
+  color: #a0c2d7;
+  border-radius: 50%;
+}
+.offer-actions > .decline,
+.offer-actions > .adopt {
+  height: 49px;
+  border-radius: 3px;
+  font-size: 16px;
+  letter-spacing: 1px;
+  gap: 8px;
+}
+.offer-actions .decline {
+  width: 22%;
+  border: 1px solid #567187;
+  color: #c5d6e6;
+}
+.offer-actions .adopt {
+  width: 30%;
+  background: var(--accent);
+  color: #051a29;
+  font-weight: 600;
+}
+.offer-actions .adopt:hover:enabled {
+  background: #dcf8ff;
+  color: #032130;
+}
+.offer-actions .decline:hover:enabled {
+  border-color: #e1b47a;
+  color: #ffd091;
+  background: #3c2f22;
+}
+.offer-actions button:active {
+  transform: translateY(1px);
+}
+.advice-screen .budget-note {
+  padding: 28px 32px;
+  text-align: center;
+  max-width: 510px;
+}
+.budget-note > svg {
+  color: var(--amber);
+  margin-bottom: 9px;
+  width: 29px;
+  height: 29px;
+}
+.budget-note h3 {
+  font-size: 21px;
+  letter-spacing: 1px;
+}
+.budget-note > div {
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+.budget-note button,
+.budget-note .wide {
+  width: auto;
+  padding: 10px 17px;
+  font-size: 15px;
+  margin: 0;
+  height: auto;
+}
+@container (max-width:770px) {
+  .transmission {
+    width: 94%;
+  }
+  .offer-content {
+    padding: 20px;
+  }
+  .advisor-visual > div {
+    bottom: 13px;
+    left: 13px;
+    right: 12px;
+  }
+  .offer-actions {
+    padding: 12px 16px;
+  }
+  .offer-actions .decline,
+  .offer-actions .adopt {
+    font-size: 15px;
+    min-width: 114px;
+  }
+  .offer-actions .cycle {
+    gap: 6px;
+  }
+  .offer-cost {
+    gap: 6px 12px;
+  }
+}
+@container (max-width:610px) {
+  .transmission {
+    width: min(94%, 490px);
+  }
+  .transmission-bar {
+    padding: 0 15px;
+    min-height: 42px;
+    gap: 7px;
+  }
+  .transmission-bar b {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+  }
+  .transmission-bar small {
+    font-size: 12px;
+    padding-left: 8px;
+  }
+  .transmission-bar button {
+    font-size: 12px;
+    padding-left: 0;
+  }
+  .offer {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .advisor-visual {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 0;
+    background: none;
+    border: none;
+  }
+  .advisor-visual .face {
+    position: relative;
+    inset: auto;
+    width: 72px;
+    aspect-ratio: 1;
+    max-height: none;
+    mask-image: none;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px #7fbee44d;
+  }
+  .advisor-visual:after {
+    display: none;
+  }
+  .advisor-visual > div {
+    position: static;
+    flex: 1;
+  }
+  .advisor-visual strong {
+    font-size: 21px;
+  }
+  .advisor-visual span:not(.face) {
+    font-size: 12px;
+  }
+  .offer-content {
+    padding: 14px 0 0;
+  }
+  .offer-type,
+  .offer-type button {
+    font-size: 13px;
+  }
+  .offer-content h2 {
+    font-size: 23px;
+    margin-top: 4px;
+  }
+  .offer-content p {
+    font-size: 15px;
+    line-height: 1.58;
+    margin: 8px 0 12px;
+  }
+  .offer-cost,
+  .offer-terms {
+    padding-top: 11px;
+    font-size: 13px;
+  }
+  .offer-cost span {
+    gap: 3px;
+    font-size: 12px;
+  }
+  .offer-cost svg {
+    width: 14px;
+  }
+  .offer-actions {
+    padding: 11px;
+    gap: 7px;
+    display: grid;
+    grid-template-columns: auto 1fr 1.2fr;
+  }
+  .offer-actions .cycle {
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .cycle button {
+    width: 27px;
+    height: 36px;
+    padding: 2px;
+    border: none;
+  }
+  .offer-actions .decline,
+  .offer-actions .adopt {
+    min-width: 0;
+    width: 100%;
+    height: 43px;
+    font-size: 14px;
+    letter-spacing: 0;
+    gap: 4px;
+  }
+  .offer-actions .decline svg,
+  .offer-actions .adopt svg {
+    width: 16px;
+  }
+  .advice-screen .budget-note {
+    padding: 17px;
+  }
+  .budget-note h3 {
+    font-size: 17px;
+  }
+  .budget-note button,
+  .budget-note .wide {
+    padding: 8px;
+    font-size: 13px;
+  }
+}
+@container (max-width:355px) {
+  .offer-actions .decline svg,
+  .offer-actions .adopt svg {
+    display: none;
+  }
+  .offer-actions {
+    gap: 4px;
+    padding: 9px 6px;
+  }
+  .cycle button {
+    width: 22px;
+  }
+  .offer-actions .decline,
+  .offer-actions .adopt {
+    padding: 3px;
+  }
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .middle.with-advice .command-dock {
+    height: auto;
+    max-height: 42%;
+  }
+  .middle.with-advice .bridge {
+    flex: 0 1 auto;
+    padding: 6px 13px;
+  }
+  .with-advice .bridge > :not(.objective):not(.shortcuts) {
+    display: none;
+  }
+  .with-advice .objective {
+    margin: 0;
+  }
+  .with-advice .shortcuts {
+    margin-top: 6px;
+  }
+  .with-advice .layers,
+  .with-advice .chart-title,
+  .with-advice .maptools {
+    display: none;
+  }
+  .advice-screen {
+    inset: 6px 0;
+  }
+}
+@media (max-height: 760px) and (max-width: 860px) and (orientation: portrait) {
+  .with-advice .bridge .shortcuts {
+    display: none;
+  }
+}
+@media (max-height: 565px) {
+  .advice-screen {
+    inset: 6px 0;
+  }
+  .with-advice .layers,
+  .with-advice .chart-title,
+  .with-advice .maptools {
+    display: none;
+  }
+}
+
+/* Keep the consequences above the decision buttons even on short screens. */
+@media (max-height: 740px) and (orientation: portrait) {
+  .middle.with-advice:has(.transmission.priority) .command-dock:has(.bridge) .desk-notice,
+  .middle.with-advice:has(.transmission.priority) .bridge {
+    display: none;
+  }
+  .transmission-bar {
+    min-height: 35px;
+  }
+  .offer {
+    padding: 10px 13px;
+  }
+  .advisor-visual {
+    gap: 9px;
+  }
+  .advisor-visual .face {
+    width: 44px;
+  }
+  .advisor-visual > div {
+    display: flex;
+    gap: 8px;
+  }
+  .advisor-visual strong {
+    font-size: 17px;
+    letter-spacing: 1px;
+  }
+  .advisor-visual span:not(.face) {
+    letter-spacing: 0;
+  }
+  .advisor-visual svg {
+    margin-left: auto;
+    width: 20px;
+  }
+  .offer-content {
+    padding-top: 8px;
+  }
+  .offer-content h2 {
+    font-size: 20px;
+  }
+  .offer-content p {
+    font-size: 13px;
+    margin: 5px 0 7px;
+    line-height: 1.45;
+  }
+  .offer-terms,
+  .offer-cost {
+    padding-top: 7px;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .offer-actions {
+    position: static;
+    padding-block: 6px;
+  }
+}
+@media (max-height: 565px) and (orientation: landscape) {
+  .offer-actions {
+    position: static;
+  }
+}

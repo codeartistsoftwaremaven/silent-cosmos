@@ -49,7 +49,7 @@ type Store = {
   tune: (frequency: number, phase: number) => void
   recover: (solution: Solution) => void
   sketch: (draft: Sketch) => void
-  deploy: (choice: Deployment) => void
+  deploy: (choice: Deployment, stay?: boolean) => void
   ignite: () => void
   pick: (id: number | null) => void
   panel: Panel
@@ -128,8 +128,8 @@ export const useGame = create<Store>((set, get) => {
     recover: (solution) => {
       if (state) show(restore(state, solution), false, 'relic')
     },
-    deploy: (choice) => {
-      if (state) show(prepare(state, choice), false, 'defense')
+    deploy: (choice, stay = true) => {
+      if (state) show(prepare(state, choice), false, stay ? 'defense' : null)
     },
     ignite: () => {
       if (state) show(ignite(state))

@@ -1,4 +1,5 @@
 import { test, expect } from 'vitest'
+import { adviceForTurn, adviceId, resourceShortage } from '../src/advice'
 import { guide, threat, type Goal } from '../src/guide'
 import {
   createGame,
@@ -19,7 +20,7 @@ const hint = (g: Game, goal: Goal = 'survive') =>
     id in projects ? projectBlock(g, id as Project, target) : blocked(g, id as Order, target),
   )
 
-test('指挥台在同一回合更新建议和花费，指令用尽后只提示推进', () => {
+test('指挥台在同一回合更新建议和花费，指令用尽后结束建议', () => {
   const g = start()
   expect(hint(g)).toMatchObject({ id: 'plant', cost: [15, 35, 0] })
   const next = issue(g, 'plant')
@@ -60,4 +61,75 @@ test('迫近的辐射潮优先，部署完回到建设建议', () => {
   const safe = prepare(g, { from: 0, due: 2500, plan: 'shelter' })
   expect(threat(visible(safe))).toBeUndefined()
   expect(hint(safe)).toMatchObject({ id: 'plant' })
+})
+
+const check =
+  (g: Game) =>
+  (id: Order | Project, target = 1) =>
+    id in projects ? projectBlock(g, id as Project, target) : blocked(g, id as Order, target)
+const short = (g: Game) => resourceShortage(visible(g), check(g))
+const list = (g: Game) => adviceForTurn(visible(g), 'survive', check(g))
+function emptyBudget() {
+  const g = start()
+  g.world.decode = 3
+  Object.assign(g.human, { energy: 0, matter: 0, science: 0, silent: true })
+  return g
+}
+test('只在付不起任何合法操作时提示，免费静默和调谐都算行动', () => {
+  const g = emptyBudget()
+  expect(short(g)).toBe(true)
+  expect(list(g)).toHaveLength(0)
+  g.human.silent = false
+  expect(short(g)).toBe(false)
+  g.human.silent = true
+  g.world.decode = 2
+  expect(short(g)).toBe(false)
+  g.world.decode = 3
+  g.human.used = ['plant', 'station']
+  expect(short(g)).toBe(false)
+  expect(list(g)).toHaveLength(0)
+})
+test('一颗星系的指令在途，其他星系仍可发信，只要有任一可执行操作就不提示', () => {
+  const g = emptyBudget()
+  g.human.energy = 12
+  g.queue.push({ kind: 'signal', from: 0, to: 1, sent: 2390, due: 2440, tech: 1, threat: 0 })
+  expect(blocked(g, 'signal', 1)).toBeTruthy()
+  expect(short(g)).toBe(false)
+  g.human.used = ['silence']
+  expect(short(g)).toBe(true)
+  g.human.energy = 18
+  expect(short(g)).toBe(false) // 月背遗迹仍可复原
+})
+test('不占指令的提案、可用防线和研究路线也参与资源判断', () => {
+  const g = emptyBudget()
+  g.decisions.current = 0
+  expect(short(g)).toBe(false)
+  expect(list(g)[0]).toMatchObject({ kind: 'decision', choice: 1 })
+  g.decisions.current = null
+  g.human.matter = 18
+  expect(short(g)).toBe(true)
+  g.year = 2480
+  expect(short(g)).toBe(false) // 只有集能帆可用
+  g.year = 2420
+  g.human.matter = 0
+  g.human.used = ['silence']
+  g.human.energy = 20
+  g.world.relics.push({ id: 0, year: g.year, module: 'lens' })
+  expect(short(g)).toBe(true)
+  g.human.science = 30
+  expect(short(g)).toBe(false)
+})
+test('建议之间不重复，翻看不会改变数据或泄露未送达的警告', () => {
+  const g = start()
+  const snapshot = structuredClone(g),
+    a = list(g)
+  expect(a[0]).toMatchObject({ kind: 'order', id: 'plant' })
+  expect(a.length).toBeGreaterThan(1)
+  expect(new Set(a.map(adviceId)).size).toBe(a.length)
+  expect(g).toEqual(snapshot)
+  g.aliens = []
+  g.queue.push({ kind: 'strike', from: 1, to: 0, sent: 2390, due: 2470, tech: 3, threat: 88 })
+  expect(list(g)).toEqual(a)
+  g.year = 2480
+  expect(list(g)[0]).toMatchObject({ kind: 'deploy', deployment: { due: 2500, plan: 'shelter' } })
 })
