@@ -1,3 +1,5 @@
+import { upgradeLife } from './engine/life'
+import { domains } from './engine/domain'
 import { startWar } from './engine/war'
 import { distance, transit } from './engine/galaxy'
 import { emptyDecisions } from './engine/decisions'
@@ -103,9 +105,25 @@ export async function load(slot: Slot) {
         g.war ??= startWar(g.seed, g.stars, g.year, g.world.full, g.world.colonies)
         g.version = 7
       }
+      if (g?.version === 7) {
+        try {
+          g.world.domain ??= domains(g.seed, g.year)
+          if (!g.frames) upgradeLife(g)
+          g.version = 8
+        } catch {
+          reject(Error('无法迁移文明档案'))
+          return
+        }
+      }
       if (
         g &&
-        (g.version !== 7 ||
+        (g.version !== 8 ||
+          !g.world?.domain?.ship ||
+          !Array.isArray(g.world.domain.sites) ||
+          !Array.isArray(g.frames) ||
+          !g.stats ||
+          !Array.isArray(g.aliens) ||
+          g.aliens.some((a: Game['aliens'][number]) => !a.life) ||
           !Array.isArray(g.war?.fronts) ||
           !Array.isArray(g.war?.raids) ||
           !Array.isArray(g.war?.stock) ||

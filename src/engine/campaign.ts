@@ -1,8 +1,10 @@
+import { copyGame } from './copy'
 import { baseFor, portBlock, sameTask, type Port } from './ports'
 import type { Settlement } from './colony'
-import { tideLoss, type Warning, type Plan } from './defense'
+import { plans, tideLoss, tideResponse, type Warning, type Plan } from './defense'
 import { has, type Discovery, type Sketch } from './relics'
-import { targetFromReports } from './ai'
+import { pulse, fall, bond } from './life'
+import { domains, forecast, sail } from './domain'
 import { distance, random, transit } from './galaxy'
 import type { Civil, Game, Packet, Entry } from './simulation'
 
@@ -21,7 +23,13 @@ export const projects = {
   attack: ['战列舰', 60, 70, 20, '军事 2 · 远征已发现的文明，受军力与情报时效影响'],
   scout: ['隐匿侦察舰', 26, 24, 14, '隐匿 1 · 高速侦察，不触发对方响应'],
   ark: ['文明方舟', 125, 150, 65, '工程 3 · 储存火种，母星陷落后可继续航行'],
-  dyson: ['恒星工程船', 108, 120, 55, '工程 2 · 在太阳系建设采能环，每回合能源 +36'],
+  dyson: [
+    '恒星工程船',
+    108,
+    120,
+    55,
+    '工程 2 · 在太阳系建设采能环，每回合能源 +36。未匹配潮汐预案时，过载额外损失 36 稳定度',
+  ],
   ascend: ['终极工程', 600, 520, 500, '全科技、采能环及星际数据，启动科技飞升'],
   decode: ['解析脉冲', 8, 0, 15, '分三次还原天苑四的原始信号'],
   trade: ['交换技术', 12, 8, 0, '回信提供 90 科研点和终极工程所需数据'],
@@ -35,8 +43,9 @@ export const fragments = [
   '……不要在同一片天空反复呼叫。他们会循着余波找到你。',
 ]
 export const missions: Project[] = ['mine', 'colony', 'attack', 'scout', 'trade', 'ally', 'settle']
-export function initCampaign(full: boolean) {
+export function initCampaign(full: boolean, seed = 0) {
   return {
+    domain: domains(seed, 2400),
     full,
     levels: [0, 0, 0, 0, 0, 0],
     colonies: [] as number[],
@@ -108,6 +117,7 @@ export function projectBlock(g: Game, key: Project, id: number, port: Port = nul
     l = w.levels
   const [, e, m, s] = projects[key]
   if (!w.full || g.ending || g.first) return '当前不可用'
+  if (w.nomad && (key === 'dyson' || key === 'ascend')) return '流浪中无法建设母星工程'
   if (missions.includes(key)) {
     if (!id || !g.stars[id]) return '请选择目标星系'
     const reason = portBlock(g, id, key === 'settle' ? 0 : port)
@@ -141,7 +151,7 @@ export function projectBlock(g: Game, key: Project, id: number, port: Port = nul
 }
 export function project(game: Game, key: Project, id: number, port: Port = null) {
   if (projectBlock(game, key, id, port)) return game
-  const g = structuredClone(game),
+  const g = copyGame(game),
     w = g.world,
     h = g.human
   const [name, e, m, s] = projects[key]
@@ -182,7 +192,7 @@ export function develop(game: Game, index: number) {
     cost = researchCost(h.tech, n)
   if (!game.world.full || game.first || game.ending || !(n < 3) || h.science < cost || h.energy < 20)
     return game
-  const g = structuredClone(game)
+  const g = copyGame(game)
   const leap = n < 2 && random(g) < 0.12 + Math.min(0.2, g.world.traded.length * 0.05)
   g.human.energy -= 20
   g.human.science -= cost
@@ -212,8 +222,9 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
       !g.queue.some((q) => q.from === p.to && (q.kind === 'colonized' || q.kind === 'mined'))
     ) {
       origin.outposts.push(p.to)
+      send(g, 'settledAI', p.to, p.from, 1 + Math.floor(g.stars[p.to].richness / 33))
       record(g, source + '在' + dest + '建立前哨站。')
-    }
+    } else if (origin?.alive) send(g, 'settledAI', p.to, p.from, 0)
     return true
   }
   if (k === 'scout') {
@@ -234,7 +245,7 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
   if (k === 'attack') {
     const win = c && p.tech + random(g) * 5 - (p.sent - p.threat) / 80 >= c.tech + 3
     if (c && win) {
-      if (c.id === p.to) c.alive = false
+      if (c.id === p.to) fall(g, c, port, '人类远征')
       else c.outposts = c.outposts.filter((id) => id !== p.to)
       record(g, '人类远征军击败了' + dest + '。')
     }
@@ -246,10 +257,17 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
     return true
   }
   if (k === 'trade' || k === 'ally') {
-    if (c && c.trait !== '清除者') {
-      const due = send(g, k === 'ally' ? 'pact' : 'goods', c.id, port, c.tech, 1, 0, undefined, port)
-      if (c.id !== p.to)
-        g.queue[g.queue.length - 1].due = due + transit(distance(g.stars[c.id], g.stars[p.to]))
+    if (c && c.id !== p.to) {
+      send(g, k, p.to, c.id, p.tech, 1, p.threat, undefined, port)
+      return true
+    }
+    if (c && c.trait !== '清除者' && (c.id !== p.to || bond(c, port).hate < 40)) {
+      if (c.id === p.to) {
+        const r = bond(c, port)
+        r.trust = Math.min(100, r.trust + 18)
+        r.profit = Math.min(100, r.profit + 25)
+      }
+      send(g, k === 'ally' ? 'pact' : 'goods', c.id, port, c.tech, 1, 0, undefined, port)
       if (k === 'ally') c.friends.push(...[...new Set([0, port])].filter((i) => !c.friends.includes(i)))
     }
     return true
@@ -272,6 +290,7 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
             : k === 'goods'
               ? w.traded
               : w.allies
+    if (k === 'pact' && g.stats.confirmed.some((c) => c.id === p.from)) return true
     if (k !== 'failure' && !list.includes(p.from)) list.push(p.from)
     if (k === 'goods') g.human.science += 90
     if (k === 'victory' || k === 'failure') {
@@ -298,30 +317,6 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
     )
     return true
   }
-  if (k === 'hail' || k === 'war' || k === 'exchange') {
-    if (!c) return true
-    c.intel[p.from] = { year: p.sent, tech: p.tech, origin: '信号' }
-    if (k === 'war') {
-      if (p.tech > c.tech + 1) {
-        c.alive = false
-        record(g, source + '的舰队摧毁了' + dest + '。')
-      } else record(g, dest + '挡住了来自' + source + '的进攻。')
-    } else if (k === 'exchange') {
-      c.tech++
-      record(g, source + '与' + dest + '共享研究成果。')
-    } else if (c.trait !== '隐匿者') {
-      const hostile = c.trait === '清除者' || (c.trait === '守望者' && p.tech > c.tech)
-      if (hostile) {
-        record(g, dest + '从历史广播中锁定' + source + '，派出远征军。')
-        send(g, 'war', c.id, p.from, c.tech, 0.6)
-      } else if (!c.friends.includes(p.from)) {
-        c.friends.push(p.from)
-        record(g, dest + '向' + source + '提出合作。')
-        send(g, 'exchange', c.id, p.from, c.tech)
-      }
-    }
-    return true
-  }
   return false
 }
 
@@ -329,26 +324,11 @@ export function evolve(g: Game) {
   const w = g.world,
     h = g.human
   if (!w.full) return
+  if (w.allies.length < 3) w.allianceTurns = 0
   if (w.nomad) w.nomad++
   if (w.allies.length >= 3) w.allianceTurns++
-  for (const c of g.aliens) {
-    if (!c.alive) continue
-    if (c.outposts.length < 3 && random(g) < 0.08 * c.mind.expansion) {
-      const candidates = g.stars
-        .filter((s) => s.id > 0 && s.id !== c.id && !c.intel[s.id] && !c.outposts.includes(s.id))
-        .sort((a, b) => distance(g.stars[c.id], a) - distance(g.stars[c.id], b))
-      const to = candidates[Math.floor(random(g) * Math.min(5, candidates.length))]
-      if (to) send(g, 'expand', c.id, to.id, c.tech, 0.45)
-    }
-    if (random(g) > 0.08 + 0.12 * c.mind.ambition) continue
-    // Catalog coordinates are public. No target's current status is consulted.
-    const to = targetFromReports(c, () => random(g))
-    if (to === undefined) continue
-    if (c.trait === '隐匿者') continue
-    const tech = c.trait === '清除者' ? 1 : c.tech
-    send(g, 'hail', c.id, to, tech)
-    if (tech !== c.tech) record(g, g.stars[c.id].name + '伪装成初级文明发出诱饵。')
-  }
+  for (const c of g.aliens) if (c.alive) pulse(g, c)
+  if (w.nomad) sail(g)
   if (g.year % 60 === 0) {
     const roll = random(g)
     if (roll < 0.25) {
@@ -368,17 +348,23 @@ export function evolve(g: Game) {
   }
   if (g.year % 100 === 0) {
     const loss = tideLoss(w, Math.floor(random(g) * 12), w.tidePlan ?? undefined)
+    const kind = w.domain.forecast.kind
+    const overload = w.dyson && w.tidePlan !== tideResponse(kind)
+    w.domain.forecast = forecast(g.seed, g.year)
     h.stability = Math.max(0, h.stability - loss)
     if (w.tidePlan === 'harvest') h.energy += 100
     record(
       g,
-      '星际辐射潮抵达，稳定度 −' +
+      '星际辐射潮抵达 · ' +
+        kind +
+        '，稳定度 −' +
         loss +
         '。' +
+        (overload ? '含采能环过载 −36。' : '') +
         (w.tidePlan === 'harvest'
           ? '集能帆收集了 100 能源。'
-          : w.tidePlan === 'shelter'
-            ? '避难所已启用。'
+          : w.tidePlan
+            ? plans[w.tidePlan].title + '已启用。'
             : '基础物理、文明工程与护卫舰可抵御辐射。'),
       true,
       'alert',
@@ -392,6 +378,7 @@ export function finish(g: Game) {
   if (g.ending) return
   if (!h.stability || !h.population) {
     if (!w.ark || w.nomad) {
+      g.stats.cause = g.log.find((e) => e.level === 'alert' && e.year > g.year - 10)?.text ?? '维生系统失效'
       g.ending = 'lost'
       return
     }
@@ -405,19 +392,31 @@ export function finish(g: Game) {
     h.matter = 90
     record(g, '母星陷落。方舟在日球层外接管指挥，科技与档案已保全。可前往无人星系重建家园。', true, 'alert')
   }
+  if (w.nomad && (!w.domain.ship.hull || !w.domain.ship.food) && g.year >= 3000) g.stats.cause = '方舟失守'
   if (w.full) {
     if (w.beacon && g.year >= w.beacon && !w.nomad) g.ending = 'lighthouse'
-    else if (w.nomad && w.nomad >= 11 && h.energy >= 120 && !g.queue.some((p) => p.kind === 'settle'))
+    else if (
+      w.nomad &&
+      w.nomad >= 11 &&
+      w.domain.ship.food > 0 &&
+      w.domain.ship.hull > 0 &&
+      h.energy >= 120 &&
+      !g.queue.some((p) => p.kind === 'settle')
+    )
       g.ending = 'nomad'
     else if (w.allianceTurns >= 3) g.ending = 'alliance'
     else if (
-      w.defeated.some((id) => g.aliens.some((c) => c.id === id)) &&
-      g.aliens.filter((c) => c.trait === '清除者' || c.trait === '守望者').every((c) => !c.alive)
+      g.stats.confirmed.some((r) => w.defeated.includes(r.id)) &&
+      ['清除者', '守望者'].every((trait) => g.stats.confirmed.some((r) => r.trait === trait))
     )
       g.ending = 'dominate'
   }
   if (!g.ending && g.year >= (w.full ? 3000 : 2700)) {
-    if (w.nomad) g.ending = w.nomad >= 11 && h.energy >= 120 ? 'nomad' : 'lost'
+    if (w.nomad)
+      g.ending =
+        w.nomad >= 11 && w.domain.ship.food > 0 && w.domain.ship.hull > 0 && h.energy >= 120
+          ? 'nomad'
+          : 'lost'
     else g.ending = g.contacts.length ? 'contact' : 'survive'
   }
 }

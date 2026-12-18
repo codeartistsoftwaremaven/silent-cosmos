@@ -1,5 +1,5 @@
 import { branches, projects, researchCost, type Project } from './engine/campaign'
-import { outlook, planBlock, plans, type Deployment } from './engine/defense'
+import { tideResponse, outlook, planBlock, plans, type Deployment } from './engine/defense'
 import { distance } from './engine/galaxy'
 import { beaconBlock, beaconCost, eligible, energyCost, relicBlock } from './engine/relics'
 import { costs, orders, type Order, type PublicGame } from './engine/simulation'
@@ -69,7 +69,7 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
   })
   const wave = threat(g)
   if (wave) {
-    const plan = wave.from ? 'evacuate' : 'shelter'
+    const plan = wave.from ? 'evacuate' : tideResponse(w.domain.forecast.kind)
     if (!planBlock(g, wave, plan))
       return {
         kind: 'deploy',
@@ -77,7 +77,7 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
         deployment: { from: wave.from, due: wave.due, plan, ...(wave.target ? { target: wave.target } : {}) },
         title: plans[plan].title,
         reason:
-          (wave.from ? '来袭舰队' : '辐射潮') +
+          (wave.from ? '来袭舰队' : '辐射潮 · ' + w.domain.forecast.kind) +
           '将在 ' +
           wave.due +
           ' 年抵达' +
@@ -171,7 +171,11 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
         if (probe) return probe
       }
     }
-    if (!can('dyson')) return project('dyson', '建造飞升所需的采能环，每回合能源 +36。暴露度 +28。')
+    if (!can('dyson'))
+      return project(
+        'dyson',
+        '建造飞升所需的采能环，每回合能源 +36，暴露度 +28。潮汐预案不匹配时过载，额外损失 36 稳定度。',
+      )
     if (w.levels.every((n) => n === 3) && w.dyson)
       return wait('等待星际数据并积累 600 能源、520 物质和 500 科研。')
   }

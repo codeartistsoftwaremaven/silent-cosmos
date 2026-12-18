@@ -144,7 +144,7 @@ try {
   await p.waitForTimeout(1000)
   const box = await p.locator('.chart canvas').boundingBox()
   await p.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2)
-  await p.getByText(/条模拟行星轨道/).waitFor()
+  await p.getByText(/条行星轨道/).waitFor()
   await shot('system')
   await p.keyboard.press('Escape')
   await p.mouse.wheel(0, 300)

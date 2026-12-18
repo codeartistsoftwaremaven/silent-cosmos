@@ -1,0 +1,449 @@
+/* Campaign management and post-game reconstruction */
+.heading,
+.heading b,
+.timeline-controls,
+.lifelines button > span,
+.ship-count,
+.gauges,
+.module-line,
+.do-order {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.heading b {
+  font-size: 15px;
+  color: #e0f8ff;
+  font-weight: 500;
+}
+.heading svg,
+.timeline-controls svg,
+.developments svg {
+  width: 17px;
+  height: 17px;
+  color: #88e1eb;
+  flex: none;
+}
+.heading small,
+.deep-card small,
+.worlds small,
+.module-line small,
+.lifelines small,
+.chronicle small,
+.forecast-link small {
+  color: #98b6ca;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.deep-card,
+.squadron,
+.chron-details,
+.worlds {
+  padding: 13px;
+  background: linear-gradient(130deg, #142f42a6, #0a1b2ab3);
+  border: 1px solid #284458;
+  border-radius: 6px;
+  margin: 12px 0;
+}
+.deep-card p,
+.worlds p,
+.chron-details p {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 9px 0;
+  color: #b7cddd;
+}
+.planet-access,
+.forecast-link {
+  margin: 9px 0;
+  font-size: 14px;
+}
+.forecast-link small,
+.module-line small {
+  display: block;
+}
+.forecast-link small {
+  margin-top: 4px;
+}
+.gauges {
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  margin-top: 13px;
+}
+.gauges div {
+  flex: 1 1 36%;
+  color: #a5e7e5;
+}
+.gauges span {
+  display: block;
+  height: 4px;
+  background: #294053;
+  border-radius: 3px;
+  margin: 5px 0;
+  overflow: hidden;
+}
+.gauges i {
+  display: block;
+  background: linear-gradient(90deg, #47bdbf, #81ffcc);
+  height: 100%;
+}
+.gauges .critical {
+  color: #ffab86;
+}
+.gauges .critical i {
+  background: #fb8c6e;
+}
+.module-line,
+.do-order {
+  width: 100%;
+  padding: 10px 4px;
+  border-top: var(--line);
+  text-align: left;
+  font-size: 13px;
+  color: #cce9f8;
+}
+.module-line b,
+.do-order b {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.module-line > small {
+  max-width: 50%;
+  text-wrap: balance;
+  text-align: right;
+}
+.module-line.departure {
+  color: #ffbe87;
+}
+.do-order {
+  background: #163e45;
+  border: 1px solid #3d8984;
+  border-radius: 5px;
+  padding: 10px;
+  color: #8ef2dc;
+  margin: 8px 0;
+}
+.sub-tabs,
+.orbit-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  margin: 12px 0;
+}
+.sub-tabs button,
+.orbit-strip button {
+  color: #acc9df;
+  flex: 1;
+  border: 1px solid #335065;
+  border-radius: 4px;
+  min-width: 0;
+  font-size: 13px;
+  padding: 8px 2px;
+}
+.sub-tabs button[aria-pressed='true'],
+.orbit-strip button[aria-pressed='true'],
+.lifelines button[aria-pressed='true'] {
+  color: #adffed;
+  background: #133949;
+  border-color: #54c6bb;
+}
+.deep-card .sub-tabs button {
+  font-size: 12px;
+}
+.ship-count label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  color: #b1cee1;
+  font-size: 13px;
+  margin-top: 10px;
+  gap: 4px;
+}
+.ship-count select {
+  padding: 6px;
+  background: #0c2536;
+  color: #98f3de;
+  border: 1px solid #395564;
+  border-radius: 3px;
+}
+.squadron {
+  padding: 10px;
+}
+article[data-screen='system']:has(.worlds) {
+  width: min(645px, 96vw);
+}
+.orbital-view {
+  display: flex;
+  align-items: center;
+  gap: 5%;
+  padding: 0 6%;
+  background:
+    radial-gradient(circle at 20% 50%, #2140588f, transparent 40%), linear-gradient(90deg, #061221, #102536);
+  border: 1px solid #284458;
+  border-radius: 6px;
+}
+.orbital-view .system {
+  width: 132px;
+  aspect-ratio: 1;
+  flex: none;
+  background: transparent;
+}
+.system .selected-path {
+  border-color: #70ffe1b0;
+  box-shadow: 0 0 10px #6be1ff19;
+}
+.system .selected-path i {
+  background: #8bfedd;
+  box-shadow: 0 0 12px #5dffea;
+}
+.orbital-view p {
+  font-size: 12px;
+  margin: 0;
+  color: #a5cade;
+}
+.orbital-view strong {
+  display: block;
+  color: #d2faff;
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: 500;
+}
+@media (max-width: 520px) {
+  .orbital-view .system {
+    width: 93px;
+  }
+  .orbital-view {
+    padding: 5px;
+  }
+  .orbital-view strong {
+    font-size: 14px;
+  }
+}
+.orbit-strip button {
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 1px;
+  line-height: 1.45;
+}
+.orbit-strip i {
+  width: clamp(20px, 5vw, 35px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    inset -8px -4px 9px #000d,
+    0 1px 12px #96e1ff30;
+  background: radial-gradient(circle at 31% 28%, #ffc58c, #c04728 45%, #3e1c28);
+}
+.orbit-strip [data-terrain='岩质'] {
+  background: radial-gradient(circle at 30% 25%, #f4dabf, #876a5b 54%, #342f37);
+}
+.orbit-strip [data-terrain='气态'] {
+  background: repeating-linear-gradient(158deg, #d5ae7b 0, #916247 4px, #ffdeaa 6px);
+}
+.orbit-strip [data-terrain='冰封'] {
+  background: radial-gradient(circle at 35% 29%, #c8fafa, #5499c6 60%, #1e3a64);
+}
+.developments,
+.time-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+.developments button {
+  background: #0a1a29;
+  border: var(--line);
+  border-radius: 6px;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  justify-content: space-between;
+  text-align: left;
+  padding: 10px;
+}
+.developments strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  font-size: 14px;
+  color: #e3f4ff;
+}
+.developments span {
+  font-size: 12px;
+  color: #8de8c5;
+}
+.developments small {
+  width: 100%;
+}
+.project-note {
+  background: #16403385;
+  color: #a6f4d7;
+  padding: 12px;
+  margin-top: 10px;
+}
+article[data-screen='replay'] {
+  width: min(900px, 96vw);
+  padding: 20px 26px;
+  background: linear-gradient(142deg, #0a2033, #050f1c 65%);
+}
+.chronicle {
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: var(--line);
+}
+.chronicle > .heading b {
+  color: #8ee3dd;
+  letter-spacing: 2px;
+}
+.timeline-controls {
+  background: #0d2639;
+  border: var(--line);
+  padding: 8px 12px;
+  margin: 14px 0;
+  gap: 7px;
+  border-radius: 6px;
+}
+.timeline-controls button {
+  min-width: 32px;
+  min-height: 32px;
+  background: #183948;
+  border: 1px solid #335e71;
+  border-radius: 50%;
+}
+.timeline-controls strong {
+  font:
+    600 19px Consolas,
+    monospace;
+  white-space: nowrap;
+  margin: 0 9px;
+}
+.timeline-controls input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: 0;
+  accent-color: #73e2cd;
+  cursor: pointer;
+}
+.history-map {
+  height: 100%;
+  width: 100%;
+  max-height: 300px;
+  border: var(--line);
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse at 52% 45%, #28506188, transparent 65%), linear-gradient(42deg, #07121f, #091924);
+}
+.time-grid {
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+}
+.lifelines {
+  display: grid;
+  gap: 5px;
+  grid-template-rows: repeat(5, 1fr);
+}
+.lifelines button {
+  font-size: 13px;
+  display: block;
+  background: #0a1c2b;
+  border: 1px solid #283f52;
+  border-radius: 5px;
+  padding: 6px 11px;
+}
+.lifelines .spark {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  height: 21px;
+  margin-top: 1px;
+}
+.spark i {
+  flex: 1;
+  border-radius: 1px;
+}
+.chron-details {
+  margin: 9px 0;
+  font-size: 13px;
+  color: #c3dceb;
+}
+.chron-details p {
+  margin: 4px 0;
+}
+.time-events {
+  max-height: 94px;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #c8d1dc;
+  scrollbar-width: thin;
+}
+.time-events time {
+  color: #85b6d2;
+  margin-right: 14px;
+}
+@media (max-width: 650px) {
+  article[data-screen='replay'] {
+    padding: 14px;
+  }
+  .timeline-controls {
+    padding: 5px;
+    gap: 4px;
+  }
+  .timeline-controls strong {
+    font-size: 15px;
+    margin: 0 3px;
+  }
+  .time-grid {
+    grid-template-columns: 1fr;
+  }
+  .history-map {
+    max-height: 170px;
+  }
+  .lifelines button {
+    padding: 4px 7px;
+  }
+  .lifelines .spark {
+    height: 12px;
+  }
+  .worlds {
+    padding: 8px;
+  }
+  .developments button {
+    flex-direction: column;
+  }
+  .deep-card .sub-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .orbit-strip small {
+    font-size: 10px;
+  }
+  .orbit-strip button {
+    font-size: 11px;
+  }
+  .ship-count label {
+    font-size: 12px;
+  }
+  article[data-screen='system']:has(.worlds) {
+    padding: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .heading b {
+    font-size: 13px;
+  }
+  .worlds .heading small {
+    font-size: 10px;
+  }
+  .developments small {
+    font-size: 10px;
+  }
+  .squadron {
+    padding: 6px;
+  }
+}

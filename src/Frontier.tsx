@@ -427,19 +427,29 @@ export function Defense() {
         </div>
       </div>
       {waves.map((w, i) => {
-        const options: Plan[] = w.from ? ['intercept', 'evacuate'] : ['shelter', 'harvest']
+        const options: Plan[] = w.from
+          ? ['intercept', 'evacuate', 'decoy', 'corridor']
+          : ['shelter', 'shield', 'relay', 'harvest']
         return (
           <section key={i} className="wave-report">
             <div className="hazard-time">
               <span>
                 {w.from ? <ShieldAlert /> : <Sun />}
-                {w.from ? g.stars[w.from].name + ' → ' + g.stars[w.target ?? 0].name : '星际辐射潮'}
+                {w.from
+                  ? g.stars[w.from].name + ' → ' + g.stars[w.target ?? 0].name
+                  : '星际辐射潮 · ' + g.world.domain.forecast.kind}
               </span>
               <small>
                 {w.due} 年　/　余 {w.due - g.year} 年
               </small>
             </div>
             <p>预计{estimate(g, w, w.plan)}</p>
+            {!w.from && (
+              <small>
+                磁暴侧重基础物理，碎星雨侧重文明工程，通信风暴侧重信息科学。殖民地、盟友、避难城与近百年主动测绘能降低损失。
+                {g.world.dyson && '采能环需要匹配预案，否则过载会额外损失 36 稳定度。'}
+              </small>
+            )}
             {w.plan ? (
               <strong className="deployed">
                 <Check />

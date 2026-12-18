@@ -1,3 +1,4 @@
+import { copyGame } from './copy'
 import type { Game } from './simulation'
 import { distance, transit } from './galaxy'
 import { record } from './campaign'
@@ -39,7 +40,7 @@ export function renameColony(game: Game, id: number, text: string) {
     name === colonyName(game, id)
   )
     return game
-  const g = structuredClone(game)
+  const g = copyGame(game)
   siteFor(g, id).name = name
   record(g, g.stars[id].name + '的殖民星更名为「' + name + '」。', true, 'info', id)
   return g
@@ -89,7 +90,7 @@ export function commission(game: Game, id: number, kind: Facility) {
     return game
   const job = construction(game, id, kind)
   if (job.reason) return game
-  const g = structuredClone(game)
+  const g = copyGame(game)
   const site = siteFor(g, id)
   site.work.push({ kind, due: job.due })
   g.human.energy -= job.energy

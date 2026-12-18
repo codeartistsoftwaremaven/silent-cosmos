@@ -1,3 +1,5 @@
+import { Squadron } from './DeepSpace'
+import { tactics } from './engine/war'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Eye, ShieldCheck, Swords, Store, RadioTower } from 'lucide-react'
 import { type PublicGame } from './engine/simulation'
@@ -164,7 +166,7 @@ export function WarPanel({
   highlight,
   preview,
 }: Props & { highlight: (id: number | null) => void; preview: number | null }) {
-  const { battle, front, trading, actWar, port } = useGame()
+  const { battle, front, trading, actWar, port, fleet } = useGame()
   const w = g.war,
     f = w.fronts.find((t) => t.id === front)
   return (
@@ -206,7 +208,7 @@ export function WarPanel({
           <p>
             {w.side === 'neutral'
               ? '可静观战局，或派观测舰换取 36 科研。发信暴露达 50% 时，赤潮军团可能追踪到港口。'
-              : '已加入' + banners[w.side] + '。增援会暴露出发港，敌方将派舰袭击。'}
+              : '已加入' + banners[w.side] + '。可调整舰队与战术，留意对方追击。'}
           </p>
           {f ? (
             <Battle g={g} f={f} />
@@ -214,7 +216,7 @@ export function WarPanel({
             <>
               <h4>争夺航道 · {w.start + cycle} 年转移战区</h4>
               {w.fronts.map((t, n) => {
-                const plan = battlePlan(g, t, port)
+                const plan = battlePlan(g, t, port, fleet)
                 return (
                   <button
                     key={t.id}
@@ -263,8 +265,8 @@ export function WarPanel({
   )
 }
 function Battle({ g, f }: Props & { f: Front }) {
-  const { port } = useGame()
-  const plan = battlePlan(g, f, port)
+  const { port, fleet } = useGame()
+  const plan = battlePlan(g, f, port, fleet)
   return (
     <>
       <div className="forces">
@@ -283,6 +285,7 @@ function Battle({ g, f }: Props & { f: Front }) {
       ) : (
         <>
           <PortPicker g={g} target={f.id} />
+          {plan.power > 0 && <Squadron f={f} g={g} />}
           <p>
             从{portName(g, plan.from)}出发，预计 {plan.due} 年抵达。
             {plan.power
@@ -296,7 +299,10 @@ function Battle({ g, f }: Props & { f: Front }) {
       )}
       {f.sorties.map((s, i) => (
         <div className="sortie" key={i}>
-          {portName(g, s.from)} · {s.power ? banners[s.side] + ' +' + s.power : '观测舰'}
+          {portName(g, s.from)} ·{' '}
+          {s.power
+            ? banners[s.side] + ' +' + s.power + (s.fleet ? ' · ' + tactics[s.fleet.tactic] : '')
+            : '观测舰'}
           <span>{g.year >= s.due ? '已抵达' : s.due + ' 年抵达'}</span>
         </div>
       ))}
@@ -304,10 +310,10 @@ function Battle({ g, f }: Props & { f: Front }) {
   )
 }
 export function WarOverlay({ g }: Props) {
-  const { front, port, actWar, trading } = useGame()
+  const { front, port, actWar, trading, fleet } = useGame()
   const w = g.war,
     f = w.fronts.find((t) => t.id === front)
-  const plan = f && battlePlan(g, f, port)
+  const plan = f && battlePlan(g, f, port, fleet)
   return (
     <>
       <div className="war-score">
@@ -323,12 +329,14 @@ export function WarOverlay({ g }: Props) {
             <strong>
               {portName(g, plan.from)} → {g.stars[f.id].name}
             </strong>
-            <small>{plan.reason ?? plan.due + ' 年抵达 · ' + f.clash + ' 年交战'}</small>
+            <small>
+              {plan.reason ?? (plan.power ? '战力 +' + plan.power + ' · ' : '') + plan.due + ' 年抵达'}
+            </small>
           </div>
           <button
             className="dispatch"
             disabled={!!plan.reason}
-            onClick={() => actWar({ kind: 'sortie', id: f.id, port })}
+            onClick={() => actWar({ kind: 'sortie', id: f.id, port, fleet })}
           >
             {plan.power ? <Swords /> : <Eye />}
             <span>

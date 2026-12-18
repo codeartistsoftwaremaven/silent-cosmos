@@ -58,10 +58,30 @@ try {
   await p.locator('.more-data .row').first().click()
   await action(/发射探测器/)
   await p.keyboard.press('Space')
+  const defend = async () => {
+    await p.keyboard.press('d')
+    const options = p.locator('.wave-report .response-options button:enabled')
+    const attack = options.filter({ hasText: '轨道拦截' }).first()
+    if (await attack.count()) await attack.click()
+    for (const [kind, plan] of [
+      ['磁暴', '加固避难所'],
+      ['碎星雨', '碎星拦截网'],
+      ['通信风暴', '分布式通信'],
+    ]) {
+      const btn = p
+        .locator('.wave-report')
+        .filter({ hasText: '星际辐射潮 · ' + kind })
+        .locator('button:enabled')
+        .filter({ hasText: plan })
+      if (await btn.count()) await btn.first().click()
+    }
+    await esc()
+  }
   let chapters = 1,
     ignition = 0
   for (let turn = 0; turn < 45 && !ignition; turn++) {
     const year = parseInt(await p.locator('.year b').innerText())
+    await defend()
     await p.keyboard.press('r')
     await p.locator('.front-tabs').waitFor()
     if (chapters < 4 && (await p.locator('.matrix').count())) {
@@ -94,6 +114,7 @@ try {
   }
   assert(ignition)
   for (let i = 1; i <= 10; i++) {
+    await defend()
     await p.keyboard.press('Space')
     if (i === 4 || i === 7) {
       await click(/临时提案/)

@@ -1,3 +1,4 @@
+import { IntelGame, Ark, ArkLink, Tide } from './DeepSpace'
 import { PortPicker, portName } from './PortPicker'
 import { baseFor } from './engine/ports'
 import { WarPanel, WarOverlay } from './WarPanel'
@@ -181,6 +182,7 @@ function Readout({ game: g }: { game: PublicGame }) {
               <Flight key={i} route={r} g={g} />
             ))}
           <ContactCard g={g} id={selected} />
+          <IntelGame g={g} id={selected} />
           <h4>星际行动</h4>
           <PortPicker g={g} target={selected} />
           <Action id="probe" />
@@ -234,7 +236,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
         {panel === 'star' && <Readout game={g} />}
         {panel === 'civil' && (
           <>
-            <h3>{w.nomad ? '流浪舰队' : '人类文明'}</h3>
+            <h3 className="civil-title">{w.nomad ? '流浪舰队' : '人类文明'}</h3>
             <div className="stats">
               <div>
                 能源设施<b>{h.plants} / 6</b>
@@ -270,6 +272,20 @@ function Sidebar({ game: g }: { game: PublicGame }) {
                 </>
               )}
             </div>
+            {w.full && !w.nomad && (
+              <button
+                className="map-link planet-access"
+                onClick={() => {
+                  select(0)
+                  open('system')
+                }}
+              >
+                <Orbit />
+                开发太阳系行星
+                <ChevronRight />
+              </button>
+            )}
+            <Ark g={g} />
             {w.colonies.length > 0 && (
               <>
                 <h4>人类殖民地</h4>
@@ -282,10 +298,10 @@ function Sidebar({ game: g }: { game: PublicGame }) {
                 ))}
               </>
             )}
-            <Action id="plant" />
-            <Action id="station" />
+            {!w.nomad && <Action id="plant" />}
+            {!w.nomad && <Action id="station" />}
             <Action id="silence" />
-            {w.full && (
+            {w.full && !w.nomad && (
               <>
                 <Action id="dyson" />
                 <Action id="ascend" />
@@ -364,6 +380,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
               <Action id="signal" />
               <Action id="trade" />
               <Action id="ally" />
+              <IntelGame g={g} id={selected} />
               <p>结盟需要先发信，收到回应后交换技术，再提议结盟。所有往来都受光速限制。</p>
             </>
           ))}
@@ -555,6 +572,9 @@ function Bridge({
   const follow = g.decisions.followup
   const used = g.human.used
   const labels = {
+    planet: '行星开发',
+    voyage: '方舟指令',
+    intrigue: '派遣特使',
     sortie: '战区派遣',
     barter: '商队交易',
     escort: '港口护航',
@@ -616,6 +636,7 @@ function Bridge({
           </div>
         )}
       </div>
+      {g.world.ark && <ArkLink g={g} />}
       {report && scan ? (
         <button
           className="map-link scan-result"
@@ -669,6 +690,7 @@ function Bridge({
           <em>{follow.due}</em>年追踪结果 · {incidents[follow.id].choices[follow.choice].title}
         </button>
       )}
+      <Tide g={g} />
       {latest && (
         <button className="report" onClick={() => open('log')}>
           <History />

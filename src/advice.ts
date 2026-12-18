@@ -1,3 +1,4 @@
+import { domainAvailable } from './engine/domain'
 import { warAvailable, canDefend, raidCost, raidLoss, banners } from './engine/war'
 import { baseFor } from './engine/ports'
 import { facilityTypes, construction } from './engine/colony'
@@ -64,7 +65,7 @@ function proposals(g: PublicGame): Proposal[] {
 export function resourceShortage(g: PublicGame, can: Check) {
   const h = g.human,
     w = g.world
-  if (g.first || g.ending || manual(g) || warAvailable(g)) return false
+  if (g.first || g.ending || manual(g) || warAvailable(g) || domainAvailable(g)) return false
   const current = g.decisions.current
   if (current !== null && incidents[current].choices.some((c) => !insufficient(h, c))) return false
   let unaffordable = false
@@ -131,6 +132,31 @@ export function adviceForTurn(g: PublicGame, goal: Goal, can: Check): Advice[] {
   const lead = guide(g, goal, can)
   if (lead.kind !== 'wait') add(lead)
   if (lead.kind === 'wait' && (w.nomad || goal !== 'survive')) return list
+  if (lead.kind === 'deploy' && lead.deployment.from) {
+    const wave = w.warnings.find(
+      (v) =>
+        v.from === lead.deployment.from &&
+        v.due === lead.deployment.due &&
+        (v.target ?? 0) === (lead.deployment.target ?? 0),
+    )
+    if (wave)
+      for (const [plan, by] of [
+        ['intercept', 'lin'],
+        ['corridor', 'amara'],
+        ['decoy', 'farid'],
+      ] as const) {
+        if (planBlock(g, wave, plan)) continue
+        const p = plans[plan]
+        add({
+          ...lead,
+          by,
+          title: p.title,
+          reason: wave.due + ' 年来袭 · ' + g.stars[wave.target ?? 0].name + '。' + p.detail,
+          cost: [p.energy, p.matter],
+          deployment: { ...lead.deployment, plan },
+        })
+      }
+  }
   if (lead.kind === 'deploy' || (lead.kind === 'project' && lead.id === 'ascend')) return list.concat(normal)
   if (!w.nomad) {
     if (!h.plants && !can('plant'))

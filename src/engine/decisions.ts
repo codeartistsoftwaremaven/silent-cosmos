@@ -1,3 +1,4 @@
+import { copyGame } from './copy'
 import { random } from './galaxy'
 import { encounters } from './encounters'
 import { record } from './campaign'
@@ -191,7 +192,7 @@ export function resolveDecision(game: Game, index: number) {
   const incident = incidents[id],
     option = incident.choices[index]
   if (!option || insufficient(game.human, option)) return game
-  const g = structuredClone(game)
+  const g = copyGame(game)
   g.decisions.current = null
   if (option.later) g.decisions.followup = { id, choice: index, due: g.year + 20 }
   record(

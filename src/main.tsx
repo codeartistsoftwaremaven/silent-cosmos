@@ -1,3 +1,5 @@
+import { Chronicle } from './Chronicle'
+import { Worlds } from './DeepSpace'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -38,6 +40,7 @@ import { Relics, Defense } from './Frontier'
 import './frontier.css'
 import './desk.css'
 import './expedition.css'
+import './era.css'
 
 const freshSeed = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
 function Tools() {
@@ -118,7 +121,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 1.9.0 <span /> 银河战局
+        版本 2.5.0 <span /> 宇宙编年史
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -272,31 +275,43 @@ function Pause() {
 }
 function SystemView() {
   const { game, selected, plot } = useGame()
+  const [orbit, choose] = useState(0)
   const owned = game!.world.colonies.includes(selected)
+  const canBuild = game!.world.full && (owned || (!selected && !game!.world.nomad))
   const s = game!.stars[selected],
     count = 3 + (s.id % 5)
   return (
     <>
-      <div className="system" style={{ color: spectra[s.type][1] }}>
-        <b />
-        {Array.from({ length: count }, (_, i) => (
-          <span
-            key={i}
-            className={owned && i === 1 ? 'inhabited' : undefined}
-            style={{
-              width: ((i + 1) * 88) / count + '%',
-              animationDuration: 12 + i * 9 + 's',
-              animationDelay: -(i * 3 + s.id) + 's',
-            }}
-          >
-            <i />
-          </span>
-        ))}
+      <div className={canBuild ? 'orbital-view' : undefined}>
+        <div className="system" style={{ color: spectra[s.type][1] }}>
+          <b />
+          {Array.from({ length: count }, (_, i) => (
+            <span
+              key={i}
+              className={
+                canBuild && i === orbit ? 'selected-path' : owned && i === 1 ? 'inhabited' : undefined
+              }
+              style={{
+                width: ((i + 1) * 88) / count + '%',
+                animationDuration: 12 + i * 9 + 's',
+                animationDelay: -(i * 3 + s.id) + 's',
+              }}
+            >
+              <i />
+            </span>
+          ))}
+        </div>
+        <p>
+          {canBuild && (
+            <strong>
+              {s.name} · {orbit + 1} 号行星
+            </strong>
+          )}
+          {spectra[s.type][0]}　·　{count} 条行星轨道　·　
+          {s.report?.richness ? '资源丰度 ' + s.report.richness + '%' : '资源尚未探明'}
+        </p>
       </div>
-      <p>
-        {spectra[s.type][0]}　·　{count} 条模拟行星轨道　·　
-        {s.report?.richness ? '资源丰度 ' + s.report.richness + '%' : '资源尚未探明'}
-      </p>
+      {canBuild && <Worlds g={game!} id={selected} orbit={orbit} choose={choose} />}
       {owned && (
         <button className="wide" onClick={() => plot('colonies', selected)}>
           管理殖民星 · {game!.world.settlements[selected]?.name ?? s.name + ' II'}
@@ -315,6 +330,7 @@ function ArchiveLog({ truth = false }: { truth?: boolean }) {
   )
   return (
     <>
+      {truth && <Chronicle g={g} />}
       {truth && <ReplayLeaders g={g} />}
       {truth && (
         <div className="choices">
@@ -376,12 +392,26 @@ function Guide() {
       <h4>银河战局与商队</h4>
       <p>
         完整战役中按
-        W，点编号查看会战。中立可派观测舰获取科研。加入阵营后可派增援，敌人会追击出发港。发信后暴露达到 50%
-        时，即使保持中立也可能被赤潮军团追踪。收到警报后可部署护航。
+        W，点编号查看会战。中立可派观测舰获取科研。加入阵营后可编组轻舰和重舰。齐射克制包抄，包抄克制拦截，拦截克制齐射。至少三艘轻舰组成拦截屏障能阻止追击。发信后暴露达到
+        50% 时，即使保持中立也可能被赤潮军团追踪。收到警报后可部署护航。
       </p>
       <p>
         在「战局」打开「商队交易」。每 30
         年换一支商队，可交换能源、物质，出售已完成的测绘报告，或委托商队侦察。
+      </p>
+      <h4>行星、方舟与文明记忆</h4>
+      <p>
+        文明面板可开发太阳系行星。殖民星的「轨道」里可以开发当地行星。气态与熔岩行星擅长采能，岩质行星适合船坞，冰封行星适合研究。单颗行星只能建设一项永久设施。
+      </p>
+      <p>
+        观察防线预报。用避难所抵御磁暴，拦截网应对碎星雨，分布式通信应对通信风暴。盟友、殖民地、避难城和近期测绘会减轻损害。
+      </p>
+      <p>
+        发现信号源后可以先赠送物资，争取署名回执。双向接触后在「外交」派出特使，试探实力或赠送物资。威慑失败或虚报被识破可能使对方撕毁盟约。关系读数只反映回信发出时的状态。
+      </p>
+      <p>
+        文明工程升至 3
+        级后，可在舰队页建造方舟。进入文明面板安装舱室，手动启航或等待母星陷落。维持补给、船体和能源，或者寻找新家园。游戏结束后，在宇宙复盘里拖动年份回看各文明的兴衰。
       </p>
       <h4>提案与顾问</h4>
       <p>
@@ -399,7 +429,7 @@ function Guide() {
       </p>
       <p>
         按 D
-        进入防线。来袭警报送达后可拦截或疏散。完整战役中，提前二十年可以防护辐射潮或采集能量。每项预案只对指定的一次危机生效。
+        进入防线。来袭警报送达后可拦截、疏散、诱敌或请求联合救援。完整战役中，提前二十年可以防护辐射潮或采集能量。每项预案只对指定的一次危机生效。
       </p>
       <h4>光速与暴露</h4>
       <p>
@@ -416,13 +446,16 @@ function Guide() {
           <p>
             复原四章遗迹、解析三段脉冲、建成两座观测站后，可以在遗迹档案中点燃长夜灯塔。保持广播一百年且守住母星，达成守灯人的结局。
           </p>
-          <p>每百年有辐射潮。优先发展基础物理和文明工程，建造护卫舰。探明无人星系后可派采矿船和殖民舰。</p>
+          <p>
+            每百年有辐射潮。采能环若未部署匹配的防护，会过载并额外损失 36
+            稳定度。探明无人星系后可派采矿船和殖民舰。
+          </p>
           <p>
             与三个文明结盟并维持三回合，消灭清除者与守望者，或完成全部科技、采能环、殖民或技术交换后启动终极工程，可提前获胜。
           </p>
           <p>
-            工程三级后建造方舟。母星陷落后可在舰队面板重建家园，或流浪百年并储备 120 能源。抵达 3000
-            年前需完成重建或自给。
+            工程三级后建造方舟。母星陷落后可在舰队面板重建家园，或流浪百年并储备 120
+            能源，保持补给和船体高于零。抵达 3000 年前需完成重建或自给。
           </p>
         </>
       )}
@@ -492,7 +525,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 1.9.0　·　银河战局
+              版本 2.5.0　·　宇宙编年史
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />

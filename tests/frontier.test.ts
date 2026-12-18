@@ -190,6 +190,9 @@ it('初始资源完整战役，从近星回传、四次复原到广播一百年�
     if (g.world.decode < 3) g = project(g, 'decode', 0)
     if (g.world.levels[0] < 2) g = develop(g, 0)
     if (g.world.levels[5] < 2) g = develop(g, 5)
+    const warning = g.world.warnings.find((w) => !w.plan)
+    if (warning) g = prepare(g, { ...warning, plan: 'intercept' })
+    if (g.year % 100 === 80) g = prepare(g, { from: 0, due: g.year + 20, plan: 'shelter' })
     const next = ignite(g)
     if (next !== g) {
       ignited = g.year

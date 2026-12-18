@@ -1,3 +1,4 @@
+import { copyGame } from './copy'
 import type { Game, PublicGame } from './simulation'
 import { distance, transit, random, type Point } from './galaxy'
 import { baseFor, portBlock, type Port } from './ports'
@@ -6,7 +7,14 @@ import { record, send } from './campaign'
 export const banners = { blue: '星环联约', red: '赤潮军团', neutral: '中立旁观' } as const
 export type Banner = keyof typeof banners
 export type Side = Exclude<Banner, 'neutral'>
-export type Sortie = { from: number; sent: number; due: number; power: number; side: Banner }
+export const tactics = { line: '齐射', flank: '包抄', screen: '拦截' } as const
+export type Tactic = keyof typeof tactics
+export type Fleet = { light: number; heavy: number; tactic: Tactic }
+export const defaultFleet: Fleet = { light: 2, heavy: 1, tactic: 'line' }
+export const counters: Record<Tactic, Tactic> = { line: 'flank', flank: 'screen', screen: 'line' }
+export const doctrine = (f: Front, side: Side): Tactic =>
+  (['line', 'flank', 'screen'] as const)[(f.clash + f.id + f[side]) % 3]
+export type Sortie = { fleet?: Fleet; from: number; sent: number; due: number; power: number; side: Banner }
 export type Front = {
   id: number
   relay: number
@@ -31,7 +39,7 @@ export const goods = { fuel: '燃料舱', ore: '合金货箱', chart: '委托侦
 export type Offer = keyof typeof goods
 export type WarOrder =
   | { kind: 'pledge'; side: Banner }
-  | { kind: 'sortie'; id: number; port: Port }
+  | { kind: 'sortie'; fleet?: Fleet; id: number; port: Port }
   | { kind: 'defend'; raid: string }
   | { kind: 'barter'; item: Offer; id?: number; port?: Port }
 export type War = {
@@ -109,29 +117,50 @@ export function startWar(
     bulletins: [],
   }
 }
-export function battlePlan(g: View, f: Front, port: Port) {
+export function battlePlan(g: View, f: Front, port: Port, fleet: Fleet = defaultFleet) {
   const from = baseFor(g, f.id, portBlock(g, f.id, port) ? null : port),
     side = g.war.side
-  const observer = side === 'neutral',
-    speed = observer ? 0.9 : Math.min(0.9, 0.64 + g.world.levels[1] * 0.08)
+  const observer = side === 'neutral'
+  const { light, heavy, tactic } = fleet
+  const enemy = doctrine(f, side === 'red' ? 'blue' : 'red')
+  const bonus = observer ? 0 : counters[tactic] === enemy ? 3 : counters[enemy] === tactic ? -2 : 0
+  const speed = observer
+    ? 0.9
+    : Math.min(
+        0.94,
+        0.66 + g.world.levels[1] * 0.08 + light * 0.035 - heavy * 0.09 + (tactic === 'flank' ? 0.06 : 0),
+      )
   const due = g.year + transit(distance(g.stars[from], g.stars[f.id]), speed)
-  const power = observer ? 0 : 5 + 2 * g.world.levels[3] + Math.min(4, g.world.guards)
-  const energy = observer ? 12 : 30,
-    matter = observer ? 10 : 28
+  const power = observer
+    ? 0
+    : Math.max(1, light + 3 * heavy + 2 * g.world.levels[3] + Math.min(4, g.world.guards) + bonus)
+  const energy = observer ? 12 : 8 + 6 * light + 10 * heavy,
+    matter = observer ? 10 : 4 + 4 * light + 16 * heavy
+  const invalid =
+    !Number.isInteger(light) ||
+    !Number.isInteger(heavy) ||
+    light < 0 ||
+    light > 4 ||
+    heavy < 0 ||
+    heavy > 3 ||
+    light + heavy < 1 ||
+    !Object.hasOwn(tactics, tactic)
   const reason =
-    portBlock(g, f.id, port) ??
-    (g.year >= f.clash
-      ? '交战窗口已关闭'
-      : f.sorties.some((s) => s.side !== side)
-        ? '此战已选定立场'
-        : observer && f.sorties.length
-          ? '观测舰已出发'
-          : due > f.clash
-            ? '无法及时抵达'
-            : g.human.energy < energy || g.human.matter < matter
-              ? '可用资源不足'
-              : undefined)
-  return { from, side, due, power, energy, matter, reason }
+    !observer && invalid
+      ? '请编入 1 至 4 艘轻舰或 1 至 3 艘重舰'
+      : (portBlock(g, f.id, port) ??
+        (g.year >= f.clash
+          ? '交战窗口已关闭'
+          : f.sorties.some((s) => s.side !== side)
+            ? '此战已选定立场'
+            : observer && f.sorties.length
+              ? '观测舰已出发'
+              : due > f.clash
+                ? '无法及时抵达'
+                : g.human.energy < energy || g.human.matter < matter
+                  ? '可用资源不足'
+                  : undefined))
+  return { from, side, due, power, energy, matter, reason, bonus, enemy, speed }
 }
 export const raidCost = { energy: 26, matter: 20 }
 export function canDefend(g: View, r: Raid) {
@@ -175,7 +204,10 @@ export function offerBlock(g: View, item: Offer, id?: number, port: Port = null)
 }
 export function warAvailable(g: PublicGame) {
   if (!g.world.full) return false
-  if (g.war.raids.some((r) => canDefend(g, r)) || g.war.fronts.some((f) => !battlePlan(g, f, null).reason))
+  if (
+    g.war.raids.some((r) => canDefend(g, r)) ||
+    g.war.fronts.some((f) => !battlePlan(g, f, null, { light: 1, heavy: 0, tactic: 'flank' }).reason)
+  )
     return true
   return (
     !offerBlock(g, 'fuel') ||
@@ -196,7 +228,7 @@ function announce(g: Game, text: string, target?: number, alert = false) {
 }
 export function warOrder(game: Game, order: WarOrder) {
   if (!game.world.full || game.first || game.ending) return game
-  const g = structuredClone(game),
+  const g = copyGame(game),
     w = g.war,
     h = g.human
   switch (order.kind) {
@@ -208,13 +240,20 @@ export function warOrder(game: Game, order: WarOrder) {
     case 'sortie': {
       const f = w.fronts.find((x) => x.id === order.id)
       if (!f || !g.stars[order.port ?? 0]) return game
-      const plan = battlePlan(g, f, order.port)
+      const plan = battlePlan(g, f, order.port, order.fleet)
       if (plan.reason) return game
       h.energy -= plan.energy
       h.matter -= plan.matter
       h.used.push('sortie')
       const { from, side, power, due } = plan
-      f.sorties.push({ from, side, power, due, sent: g.year })
+      f.sorties.push({
+        from,
+        side,
+        power,
+        due,
+        sent: g.year,
+        ...(side !== 'neutral' ? { fleet: { ...(order.fleet ?? defaultFleet) } } : {}),
+      })
       if (side !== 'neutral') h.exposure = Math.min(100, h.exposure + 8)
       record(
         g,
@@ -327,6 +366,7 @@ export function tickWar(g: Game) {
     for (const s of f.sorties) {
       if (s.side === 'neutral' || attacked.has(s.from)) continue
       attacked.add(s.from)
+      if (y === s.due && s.fleet?.tactic === 'screen' && s.fleet.light >= 3) continue
       if (y === s.due) send(g, 'raidAlert', f.id, s.from, 0, 1, s.side === 'red' ? 1 : 2)
     }
     if (f.news === y && !f.winner) {
@@ -363,6 +403,7 @@ export function tickWar(g: Game) {
     }
   }
   for (const r of w.raids.filter((r) => r.due === y)) {
+    g.stats.firstAttack ??= g.year
     const loss = Math.min(g.human.matter, raidLoss(g))
     if (!r.guarded) {
       g.human.matter -= loss

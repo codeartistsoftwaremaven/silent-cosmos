@@ -1,3 +1,4 @@
+import { copyGame } from './copy'
 import { distance, random, type Point } from './galaxy'
 import { record } from './campaign'
 import type { Game } from './simulation'
@@ -213,7 +214,7 @@ export function restore(game: Game, plan: Solution) {
   if (!chapters[stage].options.some((option) => option === module)) return game
   const t = trace(reconstruct(game.seed, id, stage), route, boost)
   if (!t?.complete) return game
-  const g = structuredClone(game)
+  const g = copyGame(game)
   g.world.sketches = {}
   g.human.used.push('relic')
   g.human.energy -= energyCost(stage)
@@ -254,7 +255,7 @@ export function beaconBlock(g: Field) {
 }
 export function ignite(game: Game) {
   if (beaconBlock(game)) return game
-  const g = structuredClone(game)
+  const g = copyGame(game)
   g.human.used.push('beacon')
   g.human.energy -= beaconCost.energy
   g.human.matter -= beaconCost.matter

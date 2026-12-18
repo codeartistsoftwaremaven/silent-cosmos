@@ -17,7 +17,11 @@ export function personality(trait: keyof typeof baselines, seed: number) {
   return { aggression, curiosity, trust, fear, expansion, rationality, ambition }
 }
 
-export function reaction(c: Civil, p: Packet) {
+export function reaction(c: Civil, p: Packet, year = p.due) {
+  const r = c.life.relations[p.from]
+  if (r?.truce > year || c.life.policy === '隐遁') return 'silence'
+  if (r?.hate >= 60) return 'strike'
+  if (r?.trust >= 60 && c.trait !== '清除者') return p.kind === 'leak' ? 'silence' : 'reply'
   const a = c.mind
   if (c.friends.includes(p.from)) return p.kind === 'leak' ? 'silence' : 'reply'
   const suspicion =
@@ -27,20 +31,4 @@ export function reaction(c: Civil, p: Packet) {
   const hide = 0.25 + 0.56 * a.fear
   if (fight > Math.max(hide, share)) return 'strike'
   return share >= hide ? 'reply' : 'silence'
-}
-
-export function targetFromReports(c: Civil, rand: () => number) {
-  const ids = Object.keys(c.intel)
-    .map(Number)
-    .filter((id) => id !== 0 && id !== c.id && c.intel[id]!.tech > 0)
-  return ids
-    .sort((a, b) => a - b)
-    .map((id) => {
-      const report = c.intel[id]!
-      const lower = Math.max(-1, Math.min(1, (c.tech - report.tech) / 5))
-      const ally = Number(c.friends.includes(id))
-      const score = rand() + c.mind.aggression * lower + 0.1 * c.mind.trust * ally
-      return { score, id }
-    })
-    .sort((a, b) => b.score - a.score)[0]?.id
 }

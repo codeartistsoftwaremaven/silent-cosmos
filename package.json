@@ -1,7 +1,7 @@
 {
   "name": "silent-cosmos",
   "private": true,
-  "version": "1.9.0",
+  "version": "2.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "test": "vitest run --pool=threads --maxWorkers=1",
     "preview": "vite preview",
     "format": "prettier --write src tests vite.config.ts",
+    "balance": "node tests/lab.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {

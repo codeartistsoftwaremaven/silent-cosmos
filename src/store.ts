@@ -1,3 +1,5 @@
+import { domainOrder, type Order2 } from './engine/domain'
+import { defaultFleet, type Fleet } from './engine/war'
 import type { Port } from './engine/ports'
 import { warOrder, type WarOrder } from './engine/war'
 import { commission, renameColony, type Facility } from './engine/colony'
@@ -48,6 +50,9 @@ type Store = {
   game?: PublicGame
   slots: Slots
   selected: number
+  action: (order: Order2) => void
+  fleet: Fleet
+  setFleet: (fleet: Fleet) => void
   port: Port
   setPort: (port: Port) => void
   front: number | null
@@ -147,6 +152,7 @@ export const useGame = create<Store>((set, get) => {
             selected: 1,
             focus: 0,
             port: null,
+            fleet: defaultFleet,
             front: null,
             trading: false,
             mission: null,
@@ -160,6 +166,11 @@ export const useGame = create<Store>((set, get) => {
   return {
     slots: {},
     port: null,
+    fleet: defaultFleet,
+    setFleet: (fleet) => set({ fleet }),
+    action: (order) => {
+      if (state) show(domainOrder(state, order), false, order.kind === 'planet' ? 'system' : null)
+    },
     setPort: (port) => set({ port }),
     front: null,
     trading: false,

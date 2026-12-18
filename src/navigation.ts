@@ -44,6 +44,7 @@ export function routeName(r: Route) {
     return (r.task && r.task in projects ? projects[r.task as keyof typeof projects][0] : '任务') + '回执'
   if (r.kind === 'courier') return '商报回传'
   if (r.kind === 'contract') return '商队侦察'
+  if (r.kind === 'envoy') return '外交特使'
   if (r.kind === 'scan') return '数据回传'
   if (r.kind === 'signal') return '定向信号'
   if (r.kind === 'probe') return '探测器'
