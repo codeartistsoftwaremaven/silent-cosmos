@@ -47,6 +47,7 @@ import { LaunchBar, PlanPanel } from './Expedition'
 import { targets, eta, routeName, recentScan, destinationSummary } from './navigation'
 import Chart from './renderer/Chart'
 
+const dockNames = { bridge: '指挥台', plot: '星图行动', all: '全部操作' } as const
 const nav: [Panel, LucideIcon, string][] = [
   ['star', Orbit, '星系'],
   ['civil', Landmark, '文明'],
@@ -197,7 +198,7 @@ function Readout({ game: g }: { game: PublicGame }) {
   )
 }
 function Sidebar({ game: g }: { game: PublicGame }) {
-  const { panel, tab, selected, select, research, open } = useGame()
+  const { panel, dock, tab, selected, select, research, open } = useGame()
   if (!panel) return null
   const h = g.human,
     w = g.world
@@ -209,8 +210,8 @@ function Sidebar({ game: g }: { game: PublicGame }) {
       <header>
         <Icon />
         {items[2]}
-        <button className="back-desk" onClick={() => tab('bridge')}>
-          返回指挥台
+        <button className="back-desk" onClick={() => tab(dock)}>
+          返回{dockNames[dock]}
           <ChevronRight />
         </button>
       </header>
@@ -632,6 +633,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
   const {
     modal,
     panel,
+    dock,
     focus,
     quality,
     selected,
@@ -756,19 +758,13 @@ export function Hud({ game: g }: { game: PublicGame }) {
         </section>
         <aside className={'command-dock' + (!panel ? ' collapsed' : '')} aria-label="回合指挥台">
           <div className="dock-tabs">
-            {(
-              [
-                ['bridge', '指挥台'],
-                ['plot', '星图行动'],
-                ['all', '全部操作'],
-              ] as const
-            ).map(([k, title]) => (
+            {(['bridge', 'plot', 'all'] as const).map((k) => (
               <button
                 key={k}
-                aria-pressed={panel === k || (k === 'all' && !!panel && !['plot', 'bridge'].includes(panel))}
+                aria-pressed={!!panel && dock === k}
                 onClick={() => (k === 'plot' ? explore() : tab(k))}
               >
-                {title}
+                {dockNames[k]}
               </button>
             ))}
             <button title={panel ? '收起' : '展开指挥台'} onClick={() => tab(panel ? null : 'bridge')}>

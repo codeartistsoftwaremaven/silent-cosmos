@@ -38,17 +38,8 @@ type Overlay =
   | 'relic'
   | 'defense'
   | null
-export type Panel =
-  | 'plot'
-  | 'bridge'
-  | 'all'
-  | 'star'
-  | 'civil'
-  | 'research'
-  | 'intel'
-  | 'fleet'
-  | 'diplo'
-  | null
+type Dock = 'bridge' | 'plot' | 'all'
+export type Panel = Dock | 'star' | 'civil' | 'research' | 'intel' | 'fleet' | 'diplo' | null
 type Slots = Partial<Record<Slot, Game>>
 type Store = {
   game?: PublicGame
@@ -68,6 +59,8 @@ type Store = {
   deploy: (choice: Deployment, stay?: boolean) => void
   ignite: () => void
   pick: (id: number | null) => void
+  // Keep the opening tab while moving between its subpanels.
+  dock: Dock
   panel: Panel
   modal: Overlay
   quality: number
@@ -130,10 +123,8 @@ export const useGame = create<Store>((set, get) => {
       quick: false,
       game: visible(g),
       modal: g.first ? 'signal' : keep,
-      ...(old && g.year !== old.year ? { panel: 'bridge' as const } : {}),
-      ...(reset
-        ? { selected: 1, panel: 'bridge' as const, focus: 0, sector: 'survey' as const, waypoint: null }
-        : {}),
+      ...(reset || (old && g.year !== old.year) ? { panel: 'bridge' as const, dock: 'bridge' as const } : {}),
+      ...(reset ? { selected: 1, focus: 0, sector: 'survey' as const, waypoint: null } : {}),
     })
     void persist('auto', g)
   }
@@ -165,6 +156,7 @@ export const useGame = create<Store>((set, get) => {
     plot: (sector, id) =>
       set((s) => ({
         panel: 'plot',
+        dock: 'plot',
         sector,
         mission: null,
         waypoint: id ?? null,
@@ -175,7 +167,7 @@ export const useGame = create<Store>((set, get) => {
       })),
     pick: (id) => {
       if (id === null) {
-        if (get().quick) set({ quick: false, panel: 'bridge' })
+        if (get().quick) get().tab(get().dock)
         return
       }
       set((s) => ({
@@ -190,6 +182,7 @@ export const useGame = create<Store>((set, get) => {
     selected: 1,
     focus: 0,
     panel: 'bridge',
+    dock: 'bridge',
     modal: null,
     quality: pref('quality', 1, 2),
     volume: pref('volume', 32, 100),
@@ -235,7 +228,13 @@ export const useGame = create<Store>((set, get) => {
         modal: null,
         focus: s.focus + Number(center),
       })),
-    tab: (panel) => set({ panel, quick: false }),
+    tab: (panel) =>
+      set((s) => ({
+        panel,
+        quick: false,
+        dock: panel === 'bridge' || panel === 'all' || panel === 'plot' ? panel : s.dock,
+        selected: panel === 'plot' ? (s.waypoint ?? s.selected) : s.selected,
+      })),
     open: (modal) => set({ modal, quick: false, message: '' }),
     home: () => {
       state = undefined
