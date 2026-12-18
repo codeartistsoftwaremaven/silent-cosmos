@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Atom, Boxes, Building2, ChevronRight, Hammer, Orbit, Zap } from 'lucide-react'
+import { Atom, Boxes, Building2, Rocket, ChevronRight, Hammer, Orbit, Zap } from 'lucide-react'
 import { useGame } from './store'
 import { colonyName, colonyOutput, construction, facilities, facilityTypes, maxLevel } from './engine/colony'
 import type { PublicGame } from './engine/simulation'
@@ -69,12 +69,12 @@ export function ColonyBanner({ g, id }: { g: PublicGame; id: number }) {
 
 const icons = { array: Zap, refinery: Boxes, campus: Atom }
 export function ColonyDesk({ g, id }: { g: PublicGame; id: number }) {
-  const { construct, can, build, open, panel, plot } = useGame()
+  const { construct, can, build, open, panel, plot, setPort } = useGame()
   const site = g.world.settlements[id]
   const output = colonyOutput(g.world, id)
   const d = distance(g.stars[0], g.stars[id])
   const reply = g.year + 2 * transit(d)
-  const remote = g.routes.find((r) => r.to === id && r.kind === 'mine')
+  const remote = g.routes.find((r) => r.to === id && (r.kind === 'mine' || r.task === 'mine'))
   return (
     <section className="colony-desk" aria-label="殖民地管理">
       <div className="colony-head">
@@ -89,6 +89,17 @@ export function ColonyDesk({ g, id }: { g: PublicGame; id: number }) {
           </button>
         )}
       </div>
+      <button
+        className="map-link launch-port"
+        onClick={() => {
+          setPort(id)
+          plot('survey')
+        }}
+      >
+        <Rocket />
+        从这里出发
+        <ChevronRight />
+      </button>
       <div className="colony-output">
         <span>
           能源<b>+{output.energy}</b>
@@ -149,7 +160,9 @@ export function ColonyDesk({ g, id }: { g: PublicGame; id: number }) {
       {g.world.mines.includes(id) ? (
         <p>轨道矿场已上线，物质 +6 已计入本地总产出。</p>
       ) : remote ? (
-        <p>采矿船在途，预计 {remote.due} 年抵达。</p>
+        <p>
+          {remote.task ? '矿场回执' : '采矿船'}在途，预计 {remote.due} 年抵达。
+        </p>
       ) : (
         <button className="mine-link" disabled={!!can('mine', id)} onClick={() => build('mine', id)}>
           派遣采矿船

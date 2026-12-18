@@ -1,3 +1,5 @@
+import { startWar, tickWar, broadcast, warnRaid, type War } from './war'
+import { baseFor, outbound, portBlock, sameTask, type Port } from './ports'
 import { confirmConstruction, territoryOutput, type Facility } from './colony'
 import { surveyBonus } from './survey'
 import { emptyDecisions, settleDecision, stepDecisions, type Decisions } from './decisions'
@@ -41,7 +43,7 @@ export const endings = {
 type Report = {
   year: number
   tech: number
-  origin: '信号' | '探测' | '回应' | '警告' | '观测'
+  origin: '信号' | '探测' | '回应' | '警告' | '观测' | '商报'
   richness?: number
 }
 type Intel = Record<number, Report | undefined>
@@ -51,6 +53,10 @@ export type Packet = {
     | 'leak'
     | 'probe'
     | 'scan'
+    | 'contract'
+    | 'courier'
+    | 'raidAlert'
+    | 'broadcast'
     | 'reply'
     | 'strike'
     | 'warn'
@@ -72,6 +78,8 @@ export type Packet = {
   due: number
   tech: number
   threat: number
+  port?: number
+  task?: Packet['kind']
   signature?: Civil['trait']
 }
 export type Civil = {
@@ -88,7 +96,8 @@ export type Civil = {
 export type Entry = { year: number; text: string; level: 'info' | 'alert' | 'good'; target?: number }
 export type Game = {
   world: ReturnType<typeof initCampaign>
-  version: 6
+  version: 7
+  war: War
   decisions: Decisions
   seed: number
   rng: number
@@ -105,7 +114,7 @@ export type Game = {
     stations: number
     tech: number
     silent: boolean
-    used: (Order | Project | Facility | 'relic' | 'beacon' | 'prepare')[]
+    used: (Order | Project | Facility | 'relic' | 'beacon' | 'prepare' | 'sortie' | 'escort' | 'barter')[]
   }
   aliens: Civil[]
   queue: Packet[]
@@ -149,7 +158,8 @@ export function createGame(seed: number, full = false): Game {
     }
   return {
     world,
-    version: 6,
+    version: 7,
+    war: startWar(seed, stars, 2400, full),
     decisions: emptyDecisions(seed),
     seed,
     rng: state.rng,
@@ -218,13 +228,15 @@ const log = (g: Game, text: string, level: Entry['level'] = 'info', target?: num
   if (!text.startsWith('完成十年')) g.world.history.push(g.log[0])
 }
 
-export function blocked(g: Game, order: Order, target: number) {
+export function blocked(g: Game, order: Order, target: number, port: Port = null) {
   const h = g.human
   if (g.world.full && order === 'research') return '请选择科研路线'
   if (g.ending) return '本次旅程已结束'
   if (order === 'probe' || order === 'signal') {
     if (!g.stars[target] || !target) return '请选择太阳系以外的目标'
-    if (g.queue.some((p) => p.from === 0 && p.kind === order && p.to === target)) return '前次任务仍在途中'
+    const reason = portBlock(g, target, port)
+    if (reason) return reason
+    if (sameTask(g.queue, order, target)) return '前次任务仍在途中'
     if (g.world.colonies.includes(target)) return '己方殖民地，请直接管理'
   }
   if (order === 'silence' && g.world.beacon) return '灯塔正在广播'
@@ -238,16 +250,17 @@ export function blocked(g: Game, order: Order, target: number) {
   const [e, m, s] = costs[order]
   if (e > h.energy || m > h.matter || s > h.science) return '可用资源不足'
 }
-function emit(g: Game, except: number) {
+function emit(g: Game, except: number, base = 0) {
   const h = g.human
   for (const c of g.aliens) {
     if (c.id === except || random(g) * 100 >= h.exposure - g.world.levels[4] * 9) continue
-    launch(g, 'leak', 0, c.id, h.tech, 1, h.exposure)
+    launch(g, 'leak', base, c.id, h.tech, 1, h.exposure, undefined, base)
   }
 }
 
-export function issue(game: Game, order: Order, target = 0) {
-  if (blocked(game, order, target)) return game
+export function issue(game: Game, order: Order, target = 0, port: Port = null) {
+  if (blocked(game, order, target, port)) return game
+  const base = order === 'probe' || order === 'signal' ? baseFor(game, target, port) : 0
   const g = structuredClone(game),
     h = g.human
   const [e, m, s] = costs[order]
@@ -283,20 +296,31 @@ export function issue(game: Game, order: Order, target = 0) {
       break
     case 'probe': {
       h.exposure += 10
-      const due = launch(g, 'probe', 0, target, h.tech, probeSpeed(g))
-      log(g, '探测器飞往' + g.stars[target].name + '，预计 ' + due + ' 年抵达。', 'info', target)
+      const due = launch(g, 'probe', base, target, h.tech, probeSpeed(g), 0, undefined, base)
+      log(
+        g,
+        g.stars[base].name + '的探测器飞往' + g.stars[target].name + '，预计 ' + due + ' 年抵达。',
+        'info',
+        target,
+      )
       break
     }
     case 'signal': {
       h.silent = false
       h.exposure += 24
-      const due = launch(g, 'signal', 0, target, h.tech, 1, clamp(h.exposure))
-      log(g, '已向' + g.stars[target].name + '发信，预计 ' + due + ' 年抵达。', 'info', target)
+      const due = launch(g, 'signal', base, target, h.tech, 1, clamp(h.exposure), undefined, base)
+      log(
+        g,
+        g.stars[base].name + '已向' + g.stars[target].name + '发信，预计 ' + due + ' 年抵达。',
+        'info',
+        target,
+      )
       break
     }
   }
   h.exposure = clamp(h.exposure)
-  if (order === 'signal' || order === 'probe') emit(g, target)
+  if (order === 'signal') broadcast(g, base)
+  if (order === 'signal' || order === 'probe') emit(g, target, base)
   return g
 }
 export function decide(g: Game, choice: 'signal' | 'probe' | 'ignore') {
@@ -311,13 +335,26 @@ export function decide(g: Game, choice: 'signal' | 'probe' | 'ignore') {
 // AI receives a historical report only. No current human attributes enter its policy.
 function receive(g: Game, p: Packet) {
   const c = g.aliens.find((a) => a.alive && (a.id === p.to || a.outposts.includes(p.to)))
+  if (p.kind === 'broadcast') {
+    launch(g, 'raidAlert', p.to, p.from, 0, 1, 2)
+    return
+  }
+  if (p.kind === 'raidAlert') {
+    warnRaid(g, p.from, p.to, p.threat === 1 ? 'blue' : 'red', p.sent)
+    return
+  }
+  if (p.kind === 'contract') {
+    launch(g, 'courier', p.to, p.port ?? 0, c?.tech ?? 0, 1, 0, undefined, p.port ?? 0)
+    return
+  }
   if (g.world.full && arrive(g, p, c)) return
-  if (p.to !== 0) {
-    if (p.kind === 'probe') launch(g, 'scan', p.to, 0, c?.tech ?? 0)
+  const port = p.port ?? 0
+  if (p.to !== port) {
+    if (p.kind === 'probe') launch(g, 'scan', p.to, port, c?.tech ?? 0, 1, 0, undefined, port)
     if (!c) return
     if (c.id !== p.to) {
       // A relay cannot report directly to its distant capital without light travel.
-      if (p.kind === 'signal') launch(g, 'reply', p.to, 0, c.tech)
+      if (p.kind === 'signal') launch(g, 'reply', p.to, port, c.tech, 1, 0, undefined, port)
       return
     }
     const old = c.intel[p.from]
@@ -335,11 +372,11 @@ function receive(g: Game, p: Packet) {
         '。',
     })
     if (result === 'strike') {
-      launch(g, 'warn', c.id, 0, c.tech)
-      launch(g, 'strike', c.id, 0, c.tech, 0.56)
+      launch(g, 'warn', c.id, port, c.tech, 1, 0, undefined, port)
+      launch(g, 'strike', c.id, port, c.tech, 0.56, 0, undefined, port)
       c.cooldown = g.year + 65
     } else if (result === 'reply') {
-      launch(g, 'reply', c.id, 0, c.tech, 1, 0, c.trait)
+      launch(g, 'reply', c.id, port, c.tech, 1, 0, c.trait, port)
       c.cooldown = g.year + 20
     }
     return
@@ -348,7 +385,9 @@ function receive(g: Game, p: Packet) {
     star = g.stars[p.from],
     old = g.known[p.from]
   if (p.kind === 'strike') {
-    const index = g.world.warnings.findIndex((w) => w.from === p.from && w.due === g.year)
+    const index = g.world.warnings.findIndex(
+      (w) => w.from === p.from && w.due === g.year && (w.target ?? 0) === port,
+    )
     const plan = index < 0 ? undefined : g.world.warnings.splice(index, 1)[0].plan
     const damage = attackLoss(g, p.tech, plan)
     h.stability = clamp(h.stability - damage)
@@ -356,7 +395,9 @@ function receive(g: Game, p: Packet) {
     log(
       g,
       star.name +
-        '的打击抵达，稳定度下降 ' +
+        '的打击抵达' +
+        g.stars[port].name +
+        '，稳定度下降 ' +
         damage +
         '。' +
         (plan === 'evacuate' ? '疏散完毕，人口无损。' : plan === 'intercept' ? '拦截阵列已启用。' : ''),
@@ -366,11 +407,23 @@ function receive(g: Game, p: Packet) {
     return
   }
   const origin =
-    p.kind === 'scan' ? '探测' : p.kind === 'reply' ? '回应' : p.kind === 'warn' ? '警告' : '观测'
-  const surveyed = p.kind === 'scan' || p.kind === 'observe'
+    p.kind === 'courier'
+      ? '商报'
+      : p.kind === 'scan'
+        ? '探测'
+        : p.kind === 'reply'
+          ? '回应'
+          : p.kind === 'warn'
+            ? '警告'
+            : '观测'
+  const surveyed = p.kind === 'courier' || p.kind === 'scan' || p.kind === 'observe'
   const richness = surveyed ? star.richness : old?.richness
   g.known[p.from] =
     old && old.year > p.sent ? { ...old, richness } : { year: p.sent, tech: p.tech, origin, richness }
+  if (p.kind === 'courier') {
+    log(g, star.name + '商队情报已送达，资源与文明读数已更新。', 'good', p.from)
+    return
+  }
   if (p.kind === 'reply') {
     if (!g.contacts.includes(p.from)) g.contacts.push(p.from)
     // A relay can confirm receipt, but only a signed reply identifies a leader.
@@ -396,9 +449,19 @@ function receive(g: Game, p: Packet) {
     h.science += reward
     log(g, star.name + '探测数据传回，科研点 +' + reward + '。' + note, 'good', p.from)
   } else if (p.kind === 'warn') {
-    const eta = p.sent + transit(distance(star, g.stars[0]), 0.56)
-    g.world.warnings.push({ from: p.from, due: eta, tech: p.tech })
-    log(g, star.name + '方向发现来袭舰队！预计 ' + eta + ' 年抵达，可在防线部署预案。', 'alert', p.from)
+    const eta = p.sent + transit(distance(star, g.stars[port]), 0.56)
+    g.world.warnings.push({ from: p.from, due: eta, tech: p.tech, ...(port ? { target: port } : {}) })
+    log(
+      g,
+      star.name +
+        '方向发现来袭舰队！' +
+        (port ? '目标为' + g.stars[port].name + '。' : '') +
+        '预计 ' +
+        eta +
+        ' 年抵达，可在防线部署预案。',
+      'alert',
+      p.from,
+    )
   } else if (!old?.tech && p.tech) log(g, star.name + '出现疑似人造光谱。', 'alert', p.from)
 }
 
@@ -459,6 +522,7 @@ export function advance(game: Game) {
     g.queue = g.queue.filter((p) => p.due !== g.year)
     for (const p of due) receive(g, p)
     confirmConstruction(g)
+    tickWar(g)
   }
   g.known[0]!.year = g.year
   if (g.world.relics.length && g.world.relics.length < 4 && !hasSite(game) && hasSite(g))
@@ -482,7 +546,7 @@ export function untilEvent(game: Game) {
     const previous = g
     g = advance(previous)
     const updates = g.log.slice(0, g.log.length - previous.log.length)
-    const arrived = previous.queue.some((p) => p.from === 0 && p.kind !== 'leak' && p.due <= g.year)
+    const arrived = previous.queue.some((p) => outbound(p) && p.due <= g.year)
     if (g.ending || arrived || updates.some((e) => e.level !== 'info' || e.target !== undefined)) break
   }
   return g
@@ -493,8 +557,15 @@ export function visible(g: Game) {
   const { human, year, log, contacts, ending, first, seed, known } = g
   const stars = g.stars.map(({ id, x, y, name, type }) => ({ id, x, y, name, type, report: known[id] }))
   const routes = g.queue
-    .filter((p) => (p.from === 0 && p.kind !== 'leak') || (p.to === 0 && p.kind === 'scan'))
-    .map(({ kind, from, to, due, sent }) => ({ kind, to: kind === 'scan' ? from : to, due, sent }))
+    .filter((p) => outbound(p) || p.kind === 'scan' || p.kind === 'courier' || !!p.task)
+    .map((p) => ({
+      kind: p.task ? ('receipt' as const) : p.kind,
+      from: p.port ?? 0,
+      to: outbound(p) ? p.to : p.from,
+      due: p.due,
+      sent: p.sent,
+      ...(p.task ? { task: p.task } : {}),
+    }))
   const { history, ...world } = g.world
   const replay = ending
     ? {
@@ -505,6 +576,7 @@ export function visible(g: Game) {
   return {
     world,
     replay,
+    war: g.war,
     decisions: { current: g.decisions.current, followup: g.decisions.followup },
     stars,
     human,

@@ -1,3 +1,6 @@
+import { PortPicker, portName } from './PortPicker'
+import { baseFor } from './engine/ports'
+import { WarPanel, WarOverlay } from './WarPanel'
 import { Fragment, useEffect, useState } from 'react'
 import {
   MessagesSquare,
@@ -49,7 +52,7 @@ import { LaunchBar, PlanPanel } from './Expedition'
 import { targets, eta, routeName, recentScan, destinationSummary } from './navigation'
 import Chart from './renderer/Chart'
 
-const dockNames = { bridge: '指挥台', plot: '星图行动', all: '全部操作' } as const
+const dockNames = { bridge: '指挥台', plot: '星图行动', war: '战局', all: '全部操作' } as const
 const nav: [Panel, LucideIcon, string][] = [
   ['star', Orbit, '星系'],
   ['civil', Landmark, '文明'],
@@ -82,8 +85,8 @@ function Cost({ values }: { values: readonly number[] }) {
   )
 }
 function Action({ id }: { id: Order | Project }) {
-  const { can, command, build } = useGame()
-  const disabled = can(id),
+  const { can, command, build, port, selected } = useGame()
+  const disabled = can(id, selected, port),
     isProject = id in projects
   const project = projects[id as Project]
   const [Icon, desc] = isProject ? [Rocket, project[4]] : actions[id as Order]
@@ -92,7 +95,9 @@ function Action({ id }: { id: Order | Project }) {
       className="act"
       disabled={!!disabled}
       title={disabled ?? desc}
-      onClick={() => (isProject ? build(id as Project) : command(id as Order))}
+      onClick={() =>
+        isProject ? build(id as Project, selected, port) : command(id as Order, selected, port)
+      }
     >
       <span>
         <Icon />
@@ -106,11 +111,13 @@ function Action({ id }: { id: Order | Project }) {
   )
 }
 function Readout({ game: g }: { game: PublicGame }) {
-  const { selected, open } = useGame()
+  const { selected, open, port } = useGame()
   const s = g.stars[selected],
     d = distance(s, g.stars[0]),
     report = s.report
   const colony = g.world.colonies.includes(selected)
+  const from = baseFor(g, selected, port),
+    trip = distance(g.stars[from], s)
   return (
     <>
       <div className="portrait" style={{ color: spectra[s.type][1] }}>
@@ -170,11 +177,12 @@ function Readout({ game: g }: { game: PublicGame }) {
         <>
           {g.routes
             .filter((r) => r.to === selected)
-            .map((r) => (
-              <Flight key={r.kind} route={r} g={g} />
+            .map((r, i) => (
+              <Flight key={i} route={r} g={g} />
             ))}
           <ContactCard g={g} id={selected} />
           <h4>星际行动</h4>
+          <PortPicker g={g} target={selected} />
           <Action id="probe" />
           <Action id="signal" />
           {g.world.full && report?.tech === 0 && (
@@ -190,8 +198,8 @@ function Readout({ game: g }: { game: PublicGame }) {
             </>
           )}
           <p>
-            现在发信，最快 {g.year + 2 * transit(d)} 年收到回音。探测数据预计于{' '}
-            {g.year + transit(d, g.speed) + transit(d)} 年传回。
+            从{portName(g, from)}发信，最快 {g.year + 2 * transit(trip)} 年收到回音。探测数据预计于{' '}
+            {g.year + transit(trip, g.speed) + transit(trip)} 年传回。
           </p>
         </>
       ) : (
@@ -322,6 +330,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
           <>
             <h3>{s.name}</h3>
             <p>点击星图可直接切换目标。航速 {g.speed.toFixed(2)}c</p>
+            <PortPicker g={g} target={selected} />
             <Action id="probe" />
             {w.full && (
               <>
@@ -351,6 +360,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
                 　·　盟友 {w.allies.length} / 3
               </p>
               <ContactCard g={g} id={selected} />
+              <PortPicker g={g} target={selected} />
               <Action id="signal" />
               <Action id="trade" />
               <Action id="ally" />
@@ -492,7 +502,8 @@ function Menu({ g }: { g: PublicGame }) {
 }
 
 function Notices({ g }: { g: PublicGame }) {
-  const { open } = useGame()
+  const { open, battle, panel, trading } = useGame()
+  const raid = g.war.raids.filter((r) => !r.guarded).sort((a, b) => a.due - b.due)[0]
   const id = g.decisions.current,
     wave = threat(g)
   return (
@@ -503,6 +514,15 @@ function Notices({ g }: { g: PublicGame }) {
           <span>
             <small>临时提案{incidents[id].sequel ? ' · 故事续篇' : ''}　推进将放弃</small>
             {incidents[id].title}
+          </span>
+          <ChevronRight />
+        </button>
+      )}
+      {raid && (panel !== 'war' || trading) && (
+        <button className="desk-notice front-alert" onClick={() => battle()}>
+          <ShieldCheck />
+          <span>
+            {portName(g, raid.to)}遭袭 · 余 {raid.due - g.year} 年　部署护航
           </span>
           <ChevronRight />
         </button>
@@ -534,7 +554,15 @@ function Bridge({
   const { open, plot } = useGame()
   const follow = g.decisions.followup
   const used = g.human.used
-  const labels = { relic: '遗迹复原', beacon: '灯塔点火', prepare: '防线部署', ...orders }
+  const labels = {
+    sortie: '战区派遣',
+    barter: '商队交易',
+    escort: '港口护航',
+    relic: '遗迹复原',
+    beacon: '灯塔点火',
+    prepare: '防线部署',
+    ...orders,
+  }
   const done = used
     .slice(-2)
     .map((key) =>
@@ -552,10 +580,11 @@ function Bridge({
   const latest = g.log.find(
     (e) => e.level !== 'info' && e.year > g.year - 10 && e !== scan && e !== g.log.at(-1),
   )
-  const urgent = g.decisions.current !== null || !!threat(g)
+  const urgent = g.decisions.current !== null || !!threat(g) || g.war.raids.some((r) => !r.guarded)
   const finish = deck.short
-  const title =
-    g.decisions.current !== null
+  const title = g.war.raids.some((r) => !r.guarded)
+    ? '安排港口护航'
+    : g.decisions.current !== null
       ? '决定如何回应提案'
       : threat(g)
         ? '检查防线预案'
@@ -681,25 +710,39 @@ export function Hud({ game: g }: { game: PublicGame }) {
     plot,
     sector,
     waypoint,
+    front,
+    battle,
+    port,
+    mission,
   } = useGame()
   const [goal, setGoal] = useState<Goal>('survive')
-  const pending = g.decisions.current !== null || !!threat(g)
+  const pending = g.decisions.current !== null || !!threat(g) || g.war.raids.some((r) => !r.guarded)
   const [auto, setAuto] = useState(false)
   const deck = useAdvice(g, goal)
   const displaying =
     !!panel && (panel === 'bridge' || deck.short) && !auto && !modal && !g.ending && deck.visible
   const planning = panel === 'plot' && !displaying
-  const ids = planning ? targets(g, sector) : []
+  const war = panel === 'war' && !displaying
+  const ids = war ? g.war.fronts.map((f) => f.id) : planning ? targets(g, sector, port) : []
+  const mapId = war ? front : waypoint
+  const tracking = !war && sector === 'flight'
+  const base = tracking
+    ? (g.routes.find((r) => r.to === (mapId ?? ids[0]))?.from ?? 0)
+    : !war && (sector === 'colonies' || mission === 'settle')
+      ? 0
+      : mapId
+        ? baseFor(g, mapId, port)
+        : (port ?? 0)
   const [hovered, highlight] = useState<number | null>(null)
-  const preview = waypoint === null && hovered !== null && ids.includes(hovered) ? hovered : null
-  useEffect(() => highlight(null), [panel, sector, waypoint])
+  const preview = mapId === null && hovered !== null && ids.includes(hovered) ? hovered : null
+  useEffect(() => highlight(null), [panel, sector, mapId, port])
   const explore = () => plot('survey')
   const [speedMenu, setSpeedMenu] = useState(false)
   useEffect(() => setSpeedMenu(false), [panel, g.year, modal, pending])
   const [layer, setLayer] = useState('信号')
   useEffect(() => {
     if (!auto) return
-    if (!panel || panel === 'plot' || modal || g.ending || quick || pending) {
+    if (!panel || panel === 'war' || panel === 'plot' || modal || g.ending || quick || pending) {
       setAuto(false)
       return
     }
@@ -719,26 +762,53 @@ export function Hud({ game: g }: { game: PublicGame }) {
   return (
     <main className="hud">
       <Status g={g} />
-      <div className={displaying ? 'middle with-advice' : planning ? 'middle planning' : 'middle'}>
+      <div
+        className={
+          displaying
+            ? 'middle with-advice'
+            : war
+              ? 'middle planning war-room'
+              : planning
+                ? 'middle planning'
+                : 'middle'
+        }
+      >
         <section className="viewport">
           <Chart
             game={g}
             selected={selected}
             quality={quality}
             planning={
-              planning
+              planning || war
                 ? {
+                    base,
+                    war,
+                    autoPort: port === null,
                     ids: ids.slice(0, 3),
                     preview,
                     highlight,
-                    target: waypoint,
-                    tracking: sector === 'flight',
-                    caption: waypoint ? g.stars[waypoint].name : '星图行动',
+                    target: mapId,
+                    tracking,
+                    caption: war ? '银河战局' : waypoint ? g.stars[waypoint].name : '星图行动',
                   }
                 : undefined
             }
             track={(id) => plot('flight', id)}
             onPick={(id) => {
+              if (war) {
+                battle(id && ids.includes(id) ? id : undefined)
+                return
+              }
+              if (
+                !planning &&
+                !displaying &&
+                layer === '军事' &&
+                id &&
+                g.war.fronts.some((f) => f.id === id)
+              ) {
+                battle(id)
+                return
+              }
               if (planning && id !== 0) {
                 if (id === null) plot(sector)
                 else if (g.world.colonies.includes(id) && sector !== 'flight') plot('colonies', id)
@@ -756,7 +826,15 @@ export function Hud({ game: g }: { game: PublicGame }) {
             quick={quick}
             focus={focus}
             layer={
-              planning ? (sector === 'industry' ? '资源' : sector === 'contact' ? '外交' : '信号') : layer
+              war
+                ? '军事'
+                : planning
+                  ? sector === 'industry'
+                    ? '资源'
+                    : sector === 'contact'
+                      ? '外交'
+                      : '信号'
+                  : layer
             }
             system={() => open('system')}
           />
@@ -765,11 +843,13 @@ export function Hud({ game: g }: { game: PublicGame }) {
               {message}
             </div>
           )}
-          {planning ? (
+          {war ? (
+            <WarOverlay g={g} />
+          ) : planning ? (
             <>
               <div className="plot-tip">
                 {preview
-                  ? g.stars[preview].name + '　·　' + destinationSummary(g, preview, sector)
+                  ? g.stars[preview].name + '　·　' + destinationSummary(g, preview, sector, port)
                   : waypoint
                     ? sector === 'flight'
                       ? '在途任务 · 点击空白处返回'
@@ -779,7 +859,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
                     : sector === 'colonies'
                       ? '选择人类殖民地，安排建设'
                       : ids.length
-                        ? '点击编号，或从太阳系拖到目标'
+                        ? '点击编号，或从' + portName(g, base) + '拖到目标'
                         : '点击星体查看可用行动'}
               </div>
               <LaunchBar g={g} />
@@ -802,16 +882,18 @@ export function Hud({ game: g }: { game: PublicGame }) {
           {displaying && <AdviceScreen g={g} deck={deck} explore={explore} />}
         </section>
         <aside className={'command-dock' + (!panel ? ' collapsed' : '')} aria-label="回合指挥台">
-          <div className="dock-tabs">
-            {(['bridge', 'plot', 'all'] as const).map((k) => (
-              <button
-                key={k}
-                aria-pressed={!!panel && dock === k}
-                onClick={() => (k === 'plot' ? explore() : tab(k))}
-              >
-                {dockNames[k]}
-              </button>
-            ))}
+          <div className={g.world.full ? 'dock-tabs with-war' : 'dock-tabs'}>
+            {(['bridge', 'plot', 'war', 'all'] as const)
+              .filter((k) => k !== 'war' || g.world.full)
+              .map((k) => (
+                <button
+                  key={k}
+                  aria-pressed={!!panel && dock === k}
+                  onClick={() => (k === 'plot' ? explore() : k === 'war' ? battle() : tab(k))}
+                >
+                  {dockNames[k]}
+                </button>
+              ))}
             <button title={panel ? '收起' : '展开指挥台'} onClick={() => tab(panel ? null : 'bridge')}>
               {panel ? <Minimize2 /> : <Maximize2 />}
             </button>
@@ -844,6 +926,8 @@ export function Hud({ game: g }: { game: PublicGame }) {
                       : undefined
                   }
                 />
+              ) : panel === 'war' ? (
+                <WarPanel g={g} highlight={highlight} preview={preview} />
               ) : panel === 'all' ? (
                 <Menu g={g} />
               ) : (
@@ -886,7 +970,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
                             disabled={pending}
                             onClick={() => {
                               setSpeedMenu(false)
-                              if (panel === 'plot') tab('bridge')
+                              if (panel === 'war' || panel === 'plot') tab('bridge')
                               setAuto(true)
                             }}
                           >

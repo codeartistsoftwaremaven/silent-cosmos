@@ -22,7 +22,8 @@ import { opinions, council } from './advisers'
 import { useGame } from './store'
 import { effectsLabel, incidents, insufficient, rewards } from './engine/decisions'
 import { channel, match } from './engine/receiver'
-import { projects, type Project } from './engine/campaign'
+import { returning, routeName } from './navigation'
+import { portName } from './PortPicker'
 import type { PublicGame } from './engine/simulation'
 import { distance, transit } from './engine/galaxy'
 
@@ -199,14 +200,7 @@ export function Flight({ route, g }: { route: PublicGame['routes'][number]; g: P
   const { select } = useGame()
   const s = g.stars[route.to],
     t = (g.year - route.sent) / (route.due - route.sent)
-  const name =
-    route.kind === 'scan'
-      ? '数据回传'
-      : route.kind === 'signal'
-        ? '信号'
-        : route.kind === 'probe'
-          ? '探测器'
-          : projects[route.kind as Project]?.[0]
+  const name = routeName(route)
   return (
     <button className="flight" onClick={() => select(s.id, true)}>
       <span>
@@ -218,8 +212,11 @@ export function Flight({ route, g }: { route: PublicGame['routes'][number]; g: P
         <i style={{ width: t * 100 + '%' }} />
       </span>
       <small>
-        {route.due} 年{route.kind === 'scan' ? '传回太阳系' : '抵达'}
-        {route.kind === 'probe' ? '　/　' + (route.due + transit(distance(g.stars[0], s))) + ' 年回传' : ''}
+        {route.due} 年
+        {returning(route) ? '传回' + portName(g, route.from) : '抵达 · 来自' + portName(g, route.from)}
+        {route.kind === 'probe'
+          ? '　/　' + (route.due + transit(distance(g.stars[route.from], s))) + ' 年回传'
+          : ''}
       </small>
     </button>
   )

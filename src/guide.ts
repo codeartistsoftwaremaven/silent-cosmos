@@ -74,9 +74,16 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
       return {
         kind: 'deploy',
         id: 'defense',
-        deployment: { from: wave.from, due: wave.due, plan },
+        deployment: { from: wave.from, due: wave.due, plan, ...(wave.target ? { target: wave.target } : {}) },
         title: plans[plan].title,
-        reason: (wave.from ? '来袭舰队' : '辐射潮') + '将在 ' + wave.due + ' 年抵达。' + plans[plan].detail,
+        reason:
+          (wave.from ? '来袭舰队' : '辐射潮') +
+          '将在 ' +
+          wave.due +
+          ' 年抵达' +
+          (wave.target ? g.stars[wave.target].name : '') +
+          '。' +
+          plans[plan].detail,
         by: 'zhao',
         cost: [plans[plan].energy, plans[plan].matter],
       }

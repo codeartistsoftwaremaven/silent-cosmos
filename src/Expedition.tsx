@@ -1,3 +1,6 @@
+import { interceptRisk } from './engine/war'
+import { PortPicker, portName } from './PortPicker'
+import type { Port } from './engine/ports'
 import {
   ChevronLeft,
   ChevronRight,
@@ -21,6 +24,7 @@ import {
   missionsAt,
   onMap,
   routeName,
+  returning,
   surveyInFlight,
   type Mission,
   type Sector,
@@ -42,6 +46,7 @@ const empty = {
   flight: '目前没有在途任务。',
 }
 const notes: Record<Mission, string> = {
+  attack: '远征将按抵达时的战力结算，幸存的敌军可能反击出发港。',
   probe: '回传后获得星系报告和科研点。',
   scout: '以 0.9 倍光速侦察，不触发对方响应。',
   signal: '回信受光速限制，对方也可能保持沉默。',
@@ -90,7 +95,7 @@ export function PlanPanel({
   preview: number | null
   highlight: (id: number | null) => void
 }) {
-  const { sector, waypoint: id, plot, select, open, can } = useGame()
+  const { sector, waypoint: id, plot, select, open, can, port } = useGame()
   const positions = g.stars
   const star = id !== null ? g.stars[id] : null
   return (
@@ -107,6 +112,7 @@ export function PlanPanel({
             )}
           </div>
           <h3>{prompts[sector]}</h3>
+          {sector !== 'flight' && sector !== 'colonies' && <PortPicker g={g} />}
           <p className={ids.length ? 'plot-help' : undefined}>
             {!ids.length
               ? empty[sector]
@@ -122,7 +128,16 @@ export function PlanPanel({
           </p>
           {ids.map((i, n) => {
             const s = positions[i],
-              info = course(g, i, 'probe')
+              info = course(
+                g,
+                i,
+                'probe',
+                sector === 'flight'
+                  ? g.routes.find((r) => r.to === i)?.from
+                  : sector === 'colonies'
+                    ? 0
+                    : port,
+              )
             return (
               <button
                 className="destination"
@@ -139,11 +154,14 @@ export function PlanPanel({
                   <strong>{sector === 'colonies' ? colonyName(g, i) : s.name}</strong>
                   <small>
                     {sector === 'colonies' ? s.name + ' · ' : ''}
+                    {sector !== 'colonies' && g.world.colonies.length > 0
+                      ? portName(g, info.from) + ' · '
+                      : ''}
                     {info.d.toFixed(1)} 光年
                     {sector === 'survey' && info.bonus > 0 ? ' · 首测 +' + info.bonus + ' 科研' : ''}
                   </small>
                 </div>
-                <em>{destinationSummary(g, i, sector)}</em>
+                <em>{destinationSummary(g, i, sector, port)}</em>
                 <ChevronRight />
               </button>
             )
@@ -171,7 +189,7 @@ export function PlanPanel({
               </button>
             </div>
             <small>
-              {spectra[star.type][0]}　·　{distance(star, g.stars[0]).toFixed(1)} 光年
+              {spectra[star.type][0]}　·　距太阳系 {distance(star, g.stars[0]).toFixed(1)} 光年
             </small>
             {sector === 'flight' ? (
               <div className="tracking">
@@ -188,12 +206,18 @@ export function PlanPanel({
                         <i style={{ width: (100 * (g.year - r.sent)) / (r.due - r.sent) + '%' }} />
                       </div>
                       <small>
-                        {r.sent} 年出发　·　{r.due} 年{r.kind === 'scan' ? '传回' : '抵达'}
+                        {returning(r)
+                          ? star.name + ' → ' + portName(g, r.from)
+                          : portName(g, r.from) + ' → ' + star.name}
+                        <br />
+                        {r.sent} 年出发　·　{r.due} 年{returning(r) ? '传回' : '抵达'}
                       </small>
-                      {['probe', 'scout', 'signal'].includes(r.kind) && (
+                      {['probe', 'scout', 'signal', 'mine', 'colony', 'attack', 'contract'].includes(
+                        r.kind,
+                      ) && (
                         <p>
                           {r.kind === 'signal' ? '最快收到回音' : '预计数据传回'}　
-                          {r.due + transit(distance(star, g.stars[0]))} 年
+                          {r.due + transit(distance(star, g.stars[r.from]))} 年
                         </p>
                       )}
                     </div>
@@ -247,17 +271,18 @@ export function PlanPanel({
   )
 }
 type Props = { g: PublicGame; id: number; sector: Sector; can: ReturnType<typeof useGame.getState>['can'] }
-function missionFor(g: PublicGame, id: number, sector: Sector, requested: Mission | null) {
+function missionFor(g: PublicGame, id: number, sector: Sector, requested: Mission | null, port: Port) {
   const options = missionsAt(g, id, sector)
   const kind = requested && options.includes(requested) ? requested : options[0]
-  return { options, kind, info: course(g, id, kind) }
+  return { options, kind, info: course(g, id, kind, port) }
 }
 function MissionChoice({ g, id, sector, can }: Props) {
-  const { mission, setMission } = useGame()
-  const { options, kind, info } = missionFor(g, id, sector, mission)
-  const reason = can(kind, id)
+  const { mission, setMission, port } = useGame()
+  const { options, kind, info } = missionFor(g, id, sector, mission, port)
+  const reason = can(kind, id, port)
   return (
     <>
+      {kind !== 'settle' && <PortPicker g={g} target={id} />}
       <label className="mission-picker">
         行动
         <select aria-label="航行任务" value={kind} onChange={(e) => setMission(e.target.value as Mission)}>
@@ -270,7 +295,7 @@ function MissionChoice({ g, id, sector, can }: Props) {
       </label>
       <div className="itinerary">
         <div>
-          <span>离开太阳系</span>
+          <span>离开{portName(g, info.from)}</span>
           <b>{g.year} 年</b>
         </div>
         <div>
@@ -288,6 +313,9 @@ function MissionChoice({ g, id, sector, can }: Props) {
       </div>
       <p>
         {notes[kind]}
+        {kind === 'signal' && interceptRisk(g, info.from, g.human.exposure + info.exposure) && (
+          <strong className="blocked-note">发信后暴露度将达到 50% 以上，赤潮军团可能追踪到出发港。</strong>
+        )}
         {info.bonus > 0 ? ' 首次测绘额外获得 ' + info.bonus + ' 科研。' : ''}
       </p>
       <div className="fuel">
@@ -303,21 +331,23 @@ function MissionChoice({ g, id, sector, can }: Props) {
   )
 }
 export function LaunchBar({ g }: { g: PublicGame }) {
-  const { waypoint: id, sector, mission, can, command, build, plot } = useGame()
+  const { waypoint: id, sector, mission, can, command, build, plot, port } = useGame()
   if (id === null || sector === 'flight') return null
   if (g.world.colonies.includes(id)) return <ColonyBanner key={id} g={g} id={id} />
-  const { kind, info } = missionFor(g, id, sector, mission)
-  const reason = can(kind, id)
+  const { kind, info } = missionFor(g, id, sector, mission, port)
+  const reason = can(kind, id, port)
   const launch = () => {
-    if (g !== useGame.getState().game || can(kind, id)) return
-    if (kind === 'probe' || kind === 'signal') command(kind, id)
-    else build(kind, id)
+    if (g !== useGame.getState().game || can(kind, id, port)) return
+    if (kind === 'probe' || kind === 'signal') command(kind, id, port)
+    else build(kind, id, port)
     if (useGame.getState().game !== g) plot('flight', id)
   }
   return (
     <div className="launch-bar">
       <div>
-        <strong>太阳系 → {g.stars[id].name}</strong>
+        <strong>
+          {portName(g, info.from)} → {g.stars[id].name}
+        </strong>
         <small>
           {info.d.toFixed(1)} 光年 · {info.arrival} 年抵达
         </small>

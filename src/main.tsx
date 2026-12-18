@@ -118,7 +118,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 1.8.0 <span /> 殖民地建设
+        版本 1.9.0 <span /> 银河战局
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -362,14 +362,28 @@ function Guide() {
       </p>
       <h4>测绘与开发</h4>
       <p>
-        探测器抵达后还要等待数据传回。首次测绘距离至少 24 或 48 光年的恒星分别多得 12 或 25 科研。收到第
+        探测器抵达后还要等待数据传回。首次测绘距太阳系至少 24 或 48 光年的恒星分别多得 12 或 25 科研。收到第
         1、3、5 份不同星系的报告还有阶段奖励。点击回传报告，可根据已知情报继续开发或联络。
       </p>
-      <h4>殖民地建设</h4>
+      <h4>殖民港与建设</h4>
       <p>
         完整战役中，先研究文明工程第 1
         级，派遣殖民舰到已探明的无人星系。收到回执后，从「星图行动」中的「殖民地」选择星球。可连续安排电站、精炼厂或研究院，各有三级。下令时扣费，建设消息往返各走一段光程，收到回执后提高每回合产量。
       </p>
+      <p>
+        在人类领地点「从这里出发」，再选目标和任务。出发港可选太阳系、殖民星或自动就近，往返时间按实际航程计算。
+      </p>
+      <h4>银河战局与商队</h4>
+      <p>
+        完整战役中按
+        W，点编号查看会战。中立可派观测舰获取科研。加入阵营后可派增援，敌人会追击出发港。发信后暴露达到 50%
+        时，即使保持中立也可能被赤潮军团追踪。收到警报后可部署护航。
+      </p>
+      <p>
+        在「战局」打开「商队交易」。每 30
+        年换一支商队，可交换能源、物质，出售已完成的测绘报告，或委托商队侦察。
+      </p>
+      <h4>提案与顾问</h4>
       <p>
         琥珀色临时提案通常间隔三至五回合，只在当回合有效。高风险方案会列出成功率，二十年后揭晓结果，有些还会开启续篇。手动调谐让两条波形吻合后，可省去解析脉冲的能源与科研费用。
       </p>
@@ -478,7 +492,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 1.8.0　·　殖民地建设
+              版本 1.9.0　·　银河战局
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />
@@ -548,6 +562,7 @@ function App() {
       if (e.key === 'Escape') {
         if (s.quick) s.pick(null)
         else if (s.modal) close()
+        else if (s.panel === 'war') s.front === null ? s.tab('bridge') : s.battle()
         else if (s.panel === 'plot') s.waypoint === null ? s.tab('bridge') : s.plot(s.sector)
         else if (s.game && !s.game.ending) s.open('pause')
       }
@@ -555,6 +570,7 @@ function App() {
         if (e.code === 'KeyR') s.open('relic')
         if (e.code === 'KeyD') s.open('defense')
         if (e.code === 'KeyC') s.tab('bridge')
+        if (e.code === 'KeyW' && s.game.world.full) s.battle()
         if (e.code === 'KeyM') s.plot('survey')
         if (e.code === 'KeyH') s.select(0, true)
         const panel = (['star', 'civil', 'research', 'fleet', 'diplo', 'intel'] as const)[Number(e.key) - 1]

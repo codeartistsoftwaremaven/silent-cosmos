@@ -1,3 +1,5 @@
+import { warAvailable, canDefend, raidCost, raidLoss, banners } from './engine/war'
+import { baseFor } from './engine/ports'
 import { facilityTypes, construction } from './engine/colony'
 import { opinions, type Adviser } from './advisers'
 import { branches, missions, projects, researchCost, type Project } from './engine/campaign'
@@ -16,14 +18,28 @@ type Proposal = {
   title: string
   reason: string
 }
-export type Advice = Exclude<Step, { kind: 'wait' }> | Proposal
+export type Advice =
+  | Exclude<Step, { kind: 'wait' }>
+  | Proposal
+  | { kind: 'escort'; raid: string; title: string; by: Adviser; reason: string; cost: readonly number[] }
 
 export function adviceId(a: Advice) {
   switch (a.kind) {
+    case 'escort':
+      return 'escort-' + a.raid
     case 'decision':
       return 'decision-' + a.event + '-' + a.choice
     case 'deploy':
-      return 'defense-' + a.deployment.from + '-' + a.deployment.due + '-' + a.deployment.plan
+      return (
+        'defense-' +
+        a.deployment.from +
+        '-' +
+        (a.deployment.target ?? 0) +
+        '-' +
+        a.deployment.due +
+        '-' +
+        a.deployment.plan
+      )
     case 'study':
       return 'study-' + a.index
     case 'open':
@@ -48,7 +64,7 @@ function proposals(g: PublicGame): Proposal[] {
 export function resourceShortage(g: PublicGame, can: Check) {
   const h = g.human,
     w = g.world
-  if (g.first || g.ending || manual(g)) return false
+  if (g.first || g.ending || manual(g) || warAvailable(g)) return false
   const current = g.decisions.current
   if (current !== null && incidents[current].choices.some((c) => !insufficient(h, c))) return false
   let unaffordable = false
@@ -86,7 +102,26 @@ export function resourceShortage(g: PublicGame, can: Check) {
 // Offer a small set of alternatives, never treating an unrevealed star as empty.
 export function adviceForTurn(g: PublicGame, goal: Goal, can: Check): Advice[] {
   if (g.first || g.ending) return []
-  const list: Advice[] = proposals(g)
+  const list: Advice[] = g.war.raids
+    .filter((r) => canDefend(g, r))
+    .sort((a, b) => a.due - b.due)
+    .map((r) => ({
+      kind: 'escort',
+      raid: r.id,
+      by: 'zhao',
+      title: '护航' + (g.world.settlements[r.to]?.name ?? g.stars[r.to].name),
+      reason:
+        banners[r.faction] +
+        '从' +
+        g.stars[r.from].name +
+        '来袭，预计 ' +
+        r.due +
+        ' 年抵达。部署护航可避免损失 8 稳定度和至多 ' +
+        raidLoss(g) +
+        ' 物质。',
+      cost: [raidCost.energy, raidCost.matter, 0],
+    }))
+  list.push(...proposals(g))
   const h = g.human,
     w = g.world
   const normal: Advice[] = []
@@ -170,7 +205,7 @@ export function adviceForTurn(g: PublicGame, goal: Goal, can: Check): Advice[] {
   if (h.exposure < 30 && !g.routes.some((r) => ['scan', 'scout', 'probe'].includes(r.kind))) {
     const star = g.stars
       .filter((s) => s.id && !s.report && !can('probe', s.id))
-      .sort((a, b) => distance(a, g.stars[0]) - distance(b, g.stars[0]))[0]
+      .sort((a, b) => distance(a, g.stars[baseFor(g, a.id)]) - distance(b, g.stars[baseFor(g, b.id)]))[0]
     if (star)
       add({
         kind: 'order',
@@ -180,8 +215,10 @@ export function adviceForTurn(g: PublicGame, goal: Goal, can: Check): Advice[] {
         by: 'zhao',
         cost: costs.probe,
         reason:
-          '前往距离母星 ' +
-          distance(star, g.stars[0]).toFixed(1) +
+          '从' +
+          g.stars[baseFor(g, star.id)].name +
+          '前往距离 ' +
+          distance(star, g.stars[baseFor(g, star.id)]).toFixed(1) +
           ' 光年的未知星系，等待数据回传。暴露度 +10。',
       })
   }

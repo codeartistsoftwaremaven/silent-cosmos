@@ -24,7 +24,7 @@ export const plans = {
   },
 } as const
 export type Plan = keyof typeof plans
-export type Warning = { from: number; due: number; tech: number; plan?: Plan }
+export type Warning = { target?: number; from: number; due: number; tech: number; plan?: Plan }
 type View = {
   year: number
   ending?: string
@@ -71,17 +71,22 @@ export function planBlock(g: View, wave: Warning, plan: Plan) {
   if (!wave.from && wave.due - g.year > 20) return '提前 20 年可部署'
   if (g.human.energy < plans[plan].energy || g.human.matter < plans[plan].matter) return '储备不足'
 }
-export type Deployment = { from: number; due: number; plan: Plan }
-export function prepare(game: Game, { from, due, plan }: Deployment) {
+export type Deployment = { target?: number; from: number; due: number; plan: Plan }
+export function prepare(game: Game, { from, due, plan, target }: Deployment) {
   // Every threat on this list was announced by an arrived packet, or is a predictable tide.
-  const wave = outlook(game).find((w) => w.from === from && w.due === due && !w.plan)
+  const wave = outlook(game).find(
+    (w) => w.from === from && w.due === due && (w.target ?? 0) === (target ?? 0) && !w.plan,
+  )
   if (!wave || planBlock(game, wave, plan)) return game
   const g = structuredClone(game)
   g.human.used.push('prepare')
   g.human.energy -= plans[plan].energy
   g.human.matter -= plans[plan].matter
   if (!from) g.world.tidePlan = plan
-  else g.world.warnings.find((w) => w.from === from && w.due === due && !w.plan)!.plan = plan
+  else
+    g.world.warnings.find(
+      (w) => w.from === from && w.due === due && (w.target ?? 0) === (target ?? 0) && !w.plan,
+    )!.plan = plan
   record(
     g,
     '已部署' +

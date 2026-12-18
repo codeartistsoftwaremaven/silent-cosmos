@@ -1,0 +1,325 @@
+.dock-tabs.with-war {
+  grid-template-columns: 1fr 1.18fr 0.78fr 1.18fr 40px;
+}
+.dock-tabs.with-war button {
+  padding-inline: 2px;
+  letter-spacing: 0;
+}
+.war-room {
+  --blue: #65dfff;
+  --red: #ff8c76;
+}
+.war-score,
+.war-tip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 92%;
+  text-align: center;
+  pointer-events: none;
+  background: #06131feb;
+  border: 1px solid #405367;
+  border-radius: 5px;
+  padding: 9px 18px;
+  z-index: 2;
+  font-size: 14px;
+}
+.war-score {
+  top: 21px;
+  gap: 25px;
+  background: linear-gradient(100deg, #0a3044ed, #07121ff2 45%, #10131ff2 55%, #422328ed);
+  white-space: nowrap;
+}
+.war-score b {
+  font:
+    600 22px Consolas,
+    monospace;
+  letter-spacing: 1px;
+  color: white;
+}
+.war-tip {
+  bottom: 22px;
+  color: #ffd7a1;
+  width: max-content;
+  line-height: 1.5;
+}
+.war-tabs,
+.pledge {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.war-tabs button,
+.pledge button,
+.trade-item button,
+.raid button {
+  padding: 10px 5px;
+  border: var(--line);
+  border-radius: 4px;
+  font-size: 14px;
+  gap: 7px;
+  color: #c3daea;
+  flex: 1;
+}
+.war-tabs svg,
+.war-panel .raid svg,
+.war-feed svg {
+  width: 17px;
+  height: 17px;
+}
+.war-panel [aria-pressed='true'],
+.trade-item button,
+.raid button {
+  color: #85f6d2;
+  background: #103235;
+  border-color: #3b907d;
+}
+.war-panel .back-targets {
+  margin: 0 0 8px;
+}
+.war-panel h3 {
+  font-size: 20px;
+  letter-spacing: 1px;
+  margin: 12px 0;
+  color: #eaf7ff;
+}
+.war-panel p,
+.war-feed p {
+  font-size: 13px;
+  line-height: 1.65;
+  margin: 8px 0;
+  color: #a6bed0;
+}
+.war-panel h4 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #b1cde1;
+  margin: 16px 0 9px;
+  font-size: 13px;
+}
+.pledge button {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 10px 1px;
+}
+.pledge .blue,
+.war-score span:first-child,
+.war-panel .force b:first-child,
+.forces > div:first-child {
+  color: var(--blue);
+}
+.pledge .blue[aria-pressed='true'] {
+  background: #09364c;
+  border-color: #309ec5;
+}
+.pledge .red,
+.war-score span:last-child,
+.war-panel .force b:last-child,
+.forces span {
+  color: var(--red);
+}
+.pledge .red[aria-pressed='true'] {
+  background: #41242b;
+  border-color: #c46151;
+}
+.battle-dest {
+  padding: 12px 10px;
+  gap: 9px;
+}
+.war-panel .force {
+  display: flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 6px;
+  margin-left: auto;
+}
+.war-panel .battle-dest .force {
+  width: 34%;
+  flex: none;
+}
+.war-panel .force > div {
+  border-radius: 2px;
+  height: 5px;
+  background: #fc7664;
+  flex: 1;
+  min-width: 0;
+}
+.force i {
+  height: 100%;
+  border-radius: 2px;
+  background: #4bcff1;
+  display: block;
+  border-right: 2px solid #0d2133;
+}
+.force b {
+  font:
+    600 15px Consolas,
+    monospace;
+}
+.forces,
+.trade-item,
+.raid {
+  border: var(--line);
+  border-radius: 5px;
+  padding: 12px;
+  background: #10253888;
+  margin: 10px 0;
+}
+.forces > div:first-child,
+.trade-item > div,
+.sortie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  font-size: 14px;
+}
+.forces .force {
+  margin-top: 10px;
+}
+.sortie,
+.war-feed {
+  border-top: var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.sortie {
+  color: #8fe8d8;
+  font-size: 13px;
+}
+.war-feed h4 {
+  margin-top: 0;
+}
+.trade-item button {
+  flex: none;
+  padding: 9px 14px;
+}
+.war-panel small {
+  display: block;
+  color: #acccdd;
+  margin-top: 5px;
+  line-height: 1.6;
+  font-size: 12px;
+}
+.trade-item strong,
+.raid strong {
+  font-size: 15px;
+  font-weight: 500;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.trade-item .mission-picker,
+.port-picker {
+  margin: 10px 0;
+}
+.trade-item select {
+  font-size: 13px;
+  padding: 6px;
+}
+.war-panel .raid {
+  border-color: #a14d3d;
+  color: #ffb59c;
+  background: #38212885;
+}
+.war-panel .raid.guarded {
+  border-color: #367572;
+  color: #8fecdc;
+  background: #0f362a73;
+}
+.raid button {
+  width: 100%;
+  margin-top: 8px;
+}
+.war-panel button:disabled {
+  opacity: 0.5;
+}
+.war-panel .blocked-note {
+  color: #ffcc9c;
+}
+.launch-port {
+  margin: 8px 0;
+}
+.mission-picker.port-picker select {
+  max-width: 76%;
+  text-overflow: ellipsis;
+}
+.itinerary span,
+.launch-bar strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 950px), (max-height: 570px) {
+  .war-score {
+    gap: 12px;
+    top: 7px;
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+  .war-score b {
+    font-size: 16px;
+  }
+  .war-tip {
+    font-size: 11px;
+    padding: 6px 10px;
+    bottom: 8px;
+  }
+  .war-tabs button,
+  .pledge button {
+    font-size: 12px;
+    padding: 7px 2px;
+  }
+  .war-panel h3 {
+    font-size: 17px;
+    margin: 7px 0;
+  }
+  .war-panel p {
+    font-size: 12px;
+  }
+  .war-panel .destination {
+    padding: 6px;
+    gap: 6px;
+  }
+  .war-tabs,
+  .pledge {
+    margin-bottom: 7px;
+  }
+}
+@media (max-width: 390px) {
+  .dock-tabs.with-war {
+    grid-template-columns: 1fr 1.2fr 0.7fr 1.2fr 33px;
+  }
+  .dock-tabs.with-war button {
+    font-size: 12px;
+  }
+  .war-panel .destination strong {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 380px) and (max-height: 650px) {
+  .war-room .launch-bar {
+    padding: 4px 5px 4px 9px;
+    bottom: 4px;
+  }
+  .war-room .launch-bar strong,
+  .war-room .dispatch {
+    font-size: 12px;
+  }
+  .war-room .dispatch {
+    min-height: 43px;
+    padding: 4px 7px;
+  }
+  .war-room .dispatch svg {
+    display: none;
+  }
+  .war-room .launch-bar small {
+    font-size: 10px;
+  }
+  .war-room .war-tip {
+    max-width: 80%;
+  }
+}

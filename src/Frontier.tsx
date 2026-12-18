@@ -433,7 +433,7 @@ export function Defense() {
             <div className="hazard-time">
               <span>
                 {w.from ? <ShieldAlert /> : <Sun />}
-                {w.from ? g.stars[w.from].name + '来袭' : '星际辐射潮'}
+                {w.from ? g.stars[w.from].name + ' → ' + g.stars[w.target ?? 0].name : '星际辐射潮'}
               </span>
               <small>
                 {w.due} 年　/　余 {w.due - g.year} 年
@@ -454,7 +454,7 @@ export function Defense() {
                     <button
                       key={plan}
                       disabled={!!block}
-                      onClick={() => deploy({ plan, from: w.from, due: w.due })}
+                      onClick={() => deploy({ plan, from: w.from, due: w.due, target: w.target })}
                     >
                       <strong>{d.title}</strong>
                       <small>{d.detail}</small>

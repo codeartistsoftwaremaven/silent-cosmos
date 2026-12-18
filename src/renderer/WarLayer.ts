@@ -1,0 +1,104 @@
+import type { PublicGame } from '../engine/simulation'
+import type { Point } from '../engine/galaxy'
+
+const palette = { blue: '#56dcff', red: '#ff705b', neutral: '#fcdb8b' }
+function vessel(c: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  c.beginPath()
+  c.moveTo(x + size, y)
+  c.lineTo(x - size, y - size * 0.66)
+  c.lineTo(x - size * 0.47, y)
+  c.lineTo(x - size, y + size * 0.66)
+  c.closePath()
+  c.fillStyle = color
+  c.fill()
+}
+export function drawWar(
+  c: CanvasRenderingContext2D,
+  g: PublicGame,
+  pts: Point[],
+  time: number,
+  width: number,
+  detail: boolean,
+  focus: number,
+) {
+  c.save()
+  const t = time / 1000,
+    compact = width < 570
+  const lane = (from: number, to: number, sent: number, due: number, color: string) => {
+    const a = pts[from],
+      b = pts[to]
+    const p = Math.min(1, (g.year - sent) / (due - sent))
+    c.save()
+    c.translate(a.x, a.y)
+    c.rotate(Math.atan2(b.y - a.y, b.x - a.x))
+    const d = Math.hypot(a.x - b.x, a.y - b.y)
+    c.strokeStyle = color
+    c.setLineDash([6, 5])
+    c.lineDashOffset = -t * 18
+    c.lineWidth = 1.5
+    c.beginPath()
+    c.moveTo(0, 0)
+    c.lineTo(d, 0)
+    c.stroke()
+    c.shadowBlur = 10
+    c.shadowColor = color
+    vessel(c, Math.max(0, p * d), 0, 8, color)
+    c.restore()
+  }
+  for (const f of g.war.fronts) {
+    if (focus > 0 && detail && focus !== f.id) continue
+    for (const s of f.sorties) if (g.year < s.due) lane(s.from, f.id, s.sent, s.due, palette[s.side])
+    const { x, y } = pts[f.id]
+    c.save()
+    c.translate(x, y)
+    const scale = detail ? (compact ? 0.6 : 1) * (focus === f.id ? 1.28 : 1) : 0.55
+    c.scale(scale, scale)
+    const glow = c.createRadialGradient(0, 0, 4, 0, 0, 80)
+    glow.addColorStop(0, (f.winner ? palette[f.winner] : '#ffa348') + '61')
+    glow.addColorStop(1, '#ff452500')
+    c.fillStyle = glow
+    c.fillRect(-80, -80, 160, 160)
+    c.rotate(-0.32 + 0.16 * Math.sin(f.id))
+    for (const side of ['blue', 'red'] as const) {
+      if (f.winner && side !== f.winner) continue
+      const color = palette[side]
+      c.save()
+      if (side === 'red') c.rotate(Math.PI)
+      c.shadowBlur = 8
+      c.shadowColor = color
+      c.beginPath()
+      c.lineWidth = 2
+      c.strokeStyle = color
+      c.arc(0, 0, 27, Math.PI * 0.55, f.winner ? Math.PI * 2.55 : Math.PI * 1.45)
+      c.stroke()
+      if (!f.winner) {
+        const phase = (t * 0.52 + (side === 'red' ? 0.5 : 0) + f.id * 0.1) % 1
+        const pos = 40 + (1 - phase) * 28
+        for (let i = 0; i < (f[side] >= 11 ? 5 : 3); i++) {
+          const row = Math.ceil(i / 2)
+          const dx = -pos - row * 13,
+            dy = (i % 2 ? 1 : -1) * row * 10
+          c.fillStyle = color + '55'
+          c.fillRect(dx - 21, dy - 0.65, 18, 1.3)
+          vessel(c, dx, dy, row ? 5 : 7, color)
+        }
+        c.globalAlpha = Math.sin(phase * Math.PI)
+        c.fillStyle = color
+        c.fillRect(-pos + phase * pos, 0, 16, 1.8)
+      }
+      c.restore()
+    }
+    if (!f.winner && detail) {
+      for (let i = 0; i < 16; i++) {
+        const flicker = (t * 0.7 + i * 0.137) % 1
+        c.rotate(2.4)
+        c.globalAlpha = 1 - flicker
+        c.fillStyle = '#ffd58f'
+        c.fillRect(7 + flicker * 37, 0, 1 + flicker * 3, 1.3)
+      }
+    }
+    c.restore()
+  }
+  for (const r of g.war.raids) lane(r.from, r.to, r.sent, r.due, r.guarded ? '#8affcf' : '#ff6152')
+  c.restore()
+}

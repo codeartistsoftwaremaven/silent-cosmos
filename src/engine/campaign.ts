@@ -1,3 +1,4 @@
+import { baseFor, portBlock, sameTask, type Port } from './ports'
 import type { Settlement } from './colony'
 import { tideLoss, type Warning, type Plan } from './defense'
 import { has, type Discovery, type Sketch } from './relics'
@@ -83,12 +84,25 @@ export function send(
   velocity = 1,
   threat = 0,
   signature?: Packet['signature'],
+  port = 0,
+  task?: Packet['kind'],
 ) {
   const due = g.year + transit(distance(g.stars[from], g.stars[to]), velocity)
-  g.queue.push({ kind, from, to, tech, sent: g.year, due, threat, ...(signature && { signature }) })
+  g.queue.push({
+    kind,
+    from,
+    to,
+    tech,
+    sent: g.year,
+    due,
+    threat,
+    ...(signature && { signature }),
+    ...(port ? { port } : {}),
+    ...(task ? { task } : {}),
+  })
   return due
 }
-export function projectBlock(g: Game, key: Project, id: number) {
+export function projectBlock(g: Game, key: Project, id: number, port: Port = null) {
   const w = g.world,
     h = g.human,
     l = w.levels
@@ -96,7 +110,9 @@ export function projectBlock(g: Game, key: Project, id: number) {
   if (!w.full || g.ending || g.first) return '当前不可用'
   if (missions.includes(key)) {
     if (!id || !g.stars[id]) return '请选择目标星系'
-    if (g.queue.some((p) => p.kind === key && p.to === id && !p.from)) return '已在途中'
+    const reason = portBlock(g, id, key === 'settle' ? 0 : port)
+    if (reason) return reason
+    if (sameTask(g.queue, key, id)) return '已在途中'
   }
   if ((key === 'mine' && w.mines.includes(id)) || (key === 'colony' && w.colonies.includes(id)))
     return '已建成'
@@ -123,8 +139,8 @@ export function projectBlock(g: Game, key: Project, id: number) {
   if (key === 'decode' && w.decode >= 3) return '已完成解析'
   if (h.energy < e || h.matter < m || h.science < s) return '可用资源不足'
 }
-export function project(game: Game, key: Project, id: number) {
-  if (projectBlock(game, key, id)) return game
+export function project(game: Game, key: Project, id: number, port: Port = null) {
+  if (projectBlock(game, key, id, port)) return game
   const g = structuredClone(game),
     w = g.world,
     h = g.human
@@ -136,10 +152,17 @@ export function project(game: Game, key: Project, id: number) {
   if (missions.includes(key)) {
     const v = ['trade', 'ally'].includes(key) ? 1 : key === 'scout' ? 0.9 : speed(g)
     const power = 5 + 2 * w.levels[3] + Math.floor(h.tech / 2) + w.guards
-    const due = send(g, key, 0, id, power, v, g.known[id]?.year ?? 0)
+    const base = key === 'settle' ? 0 : baseFor(g, id, port)
+    const due = send(g, key, base, id, power, v, g.known[id]?.year ?? 0, undefined, base)
     if (v === 1) h.silent = false
     if (key !== 'scout') h.exposure = Math.min(100, h.exposure + (v === 1 ? 15 : 8))
-    record(g, name + ' → ' + g.stars[id].name + '，预计 ' + due + ' 年抵达。', true, 'info', id)
+    record(
+      g,
+      g.stars[base].name + ' · ' + name + ' → ' + g.stars[id].name + '，预计 ' + due + ' 年抵达。',
+      true,
+      'info',
+      id,
+    )
   } else {
     if (key === 'guard') w.guards++
     if (key === 'ark') w.ark = true
@@ -176,6 +199,9 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
     k = p.kind
   const source = g.stars[p.from].name,
     dest = g.stars[p.to].name
+  const port = p.port ?? 0
+  const back = (kind: Packet['kind'], tech: number, speed = 1, task?: Packet['kind']) =>
+    send(g, kind, p.to, port, tech, speed, 0, undefined, port, task)
   if (k === 'expand') {
     const origin = g.aliens.find((a) => a.id === p.from)
     if (
@@ -191,7 +217,7 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
     return true
   }
   if (k === 'scout') {
-    send(g, 'scan', p.to, 0, c?.tech ?? 0)
+    back('scan', c?.tech ?? 0)
     return true
   }
   if (k === 'settle') {
@@ -202,7 +228,7 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
     return true
   }
   if (k === 'mine' || k === 'colony') {
-    send(g, c ? 'failure' : k === 'mine' ? 'mined' : 'colonized', p.to, 0, c?.tech ?? 0)
+    back(c ? 'failure' : k === 'mine' ? 'mined' : 'colonized', c?.tech ?? 0, 1, k)
     return true
   }
   if (k === 'attack') {
@@ -212,19 +238,19 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
       else c.outposts = c.outposts.filter((id) => id !== p.to)
       record(g, '人类远征军击败了' + dest + '。')
     }
-    send(g, win ? 'victory' : 'failure', p.to, 0, c?.alive ? c.tech : 0)
+    back(win ? 'victory' : 'failure', c?.alive ? c.tech : 0, 1, k)
     if (c?.alive) {
-      send(g, 'warn', p.to, 0, c.tech)
-      send(g, 'strike', p.to, 0, c.tech, 0.56)
+      back('warn', c.tech)
+      back('strike', c.tech, 0.56)
     }
     return true
   }
   if (k === 'trade' || k === 'ally') {
     if (c && c.trait !== '清除者') {
-      const due = send(g, k === 'ally' ? 'pact' : 'goods', c.id, 0, c.tech)
+      const due = send(g, k === 'ally' ? 'pact' : 'goods', c.id, port, c.tech, 1, 0, undefined, port)
       if (c.id !== p.to)
         g.queue[g.queue.length - 1].due = due + transit(distance(g.stars[c.id], g.stars[p.to]))
-      if (k === 'ally') c.friends.push(0)
+      if (k === 'ally') c.friends.push(...[...new Set([0, port])].filter((i) => !c.friends.includes(i)))
     }
     return true
   }

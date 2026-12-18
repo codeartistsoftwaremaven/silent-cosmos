@@ -1,3 +1,6 @@
+import { drawWar } from './WarLayer'
+import { returning as inbound } from '../navigation'
+import { baseFor } from '../engine/ports'
 import { useEffect, useRef } from 'react'
 import { Crosshair, Minus, Plus, Scan, LocateFixed } from 'lucide-react'
 import { distance, random, spectra, spiral, transit, type Point } from '../engine/galaxy'
@@ -6,6 +9,9 @@ import type { PublicGame } from '../engine/simulation'
 
 type Props = {
   planning?: {
+    base: number
+    war: boolean
+    autoPort: boolean
     ids: number[]
     target: number | null
     tracking: boolean
@@ -104,7 +110,11 @@ export default function Chart(props: Props) {
     }
   }, [focus])
   const viewKey = props.planning
-    ? props.planning.ids.join(',') + ':' + props.planning.target + ':' + props.planning.tracking
+    ? [props.planning.base, props.planning.war, ...props.planning.ids].join(',') +
+      ':' +
+      props.planning.target +
+      ':' +
+      props.planning.tracking
     : ''
   useEffect(() => {
     if (viewKey) frameCourse.current()
@@ -132,15 +142,38 @@ export default function Chart(props: Props) {
       const plan = latest.current.planning
       if (!plan || !w || !h) return
       const ids = plan.target === null ? plan.ids : [plan.target]
-      const stars = [0, ...ids].map((id) => latest.current.game.stars[id])
+      const conflict = latest.current.game.war
+      const locations = plan.war
+        ? [
+            ...conflict.raids.flatMap((r) => [r.from, r.to]),
+            ...conflict.fronts.flatMap((f) => (ids.includes(f.id) ? f.sorties.map((s) => s.from) : [])),
+          ]
+        : []
+      const sources = plan.tracking
+        ? latest.current.game.routes.filter((r) => ids.includes(r.to)).map((r) => r.from)
+        : plan.autoPort
+          ? ids.map((i) => baseFor(latest.current.game, i))
+          : []
+      const stars = [plan.base, ...locations, ...sources, ...ids].map((id) => latest.current.game.stars[id])
       const range = (k: 'x' | 'y') => [
         Math.min(...stars.map((s) => s[k])),
         Math.max(...stars.map((s) => s[k])),
       ]
       const [left, right] = range('x'),
         [top, bottom] = range('y')
-      const padTop = w < 560 ? 57 : 96,
-        padBottom = plan.target && !plan.tracking ? 118 : 76
+      const tight = w < 560 || h < 430
+      const padTop = plan.war ? (tight ? 73 : 128) : tight ? 57 : 96,
+        padBottom = plan.war
+          ? plan.target
+            ? tight
+              ? Math.min(h * 0.38, 126)
+              : 189
+            : tight
+              ? 87
+              : 125
+          : plan.target && !plan.tracking
+            ? 135
+            : 76
       const available = Math.max(42, h - padTop - padBottom)
       const z = limit(
         Math.min(
@@ -188,7 +221,9 @@ export default function Chart(props: Props) {
         return
       }
       drag = point(ev)
-      sketch = !!latest.current.planning && distance(project(latest.current.game.stars[0]), drag) < 21
+      sketch =
+        !!latest.current.planning &&
+        distance(project(latest.current.game.stars[latest.current.planning?.base ?? 0]), drag) < 21
       moved = false
     }
     const pan = (ev: PointerEvent) => {
@@ -307,11 +342,16 @@ export default function Chart(props: Props) {
       ctx.setLineDash([5, 5])
       circle(ctx, home.x, home.y, game.radius * scale, '#70e2ff65', '#1368841a')
       ctx.fillStyle = '#93e2f2cf'
-      if (game.radius * scale > 68 && (!planning || w > 600))
+      if (!planning?.war && game.radius * scale > 68 && (!planning || w > 600))
         ctx.fillText('观测边界  ' + game.radius + ' 光年', home.x + 6, home.y + game.radius * scale - 8)
+      const base =
+        planning?.autoPort && planning.preview && !planning.tracking
+          ? baseFor(game, planning.preview)
+          : (planning?.base ?? 0)
+      const port = pts[base]
       if (hover?.id) {
         ctx.beginPath()
-        ctx.moveTo(home.x, home.y)
+        ctx.moveTo(port.x, port.y)
         ctx.lineTo(pts[hover.id].x, pts[hover.id].y)
         ctx.strokeStyle = '#b0e7ff8a'
         ctx.stroke()
@@ -319,7 +359,7 @@ export default function Chart(props: Props) {
       if (planning) {
         if (origin.current)
           origin.current.style.transform =
-            'translate(' + Math.round(home.x) + 'px,' + Math.round(home.y) + 'px) translate(-50%,-50%)'
+            'translate(' + Math.round(port.x) + 'px,' + Math.round(port.y) + 'px) translate(-50%,-50%)'
         const routeTarget =
           sketch && moved && mouse
             ? hover?.id
@@ -333,7 +373,7 @@ export default function Chart(props: Props) {
         if (routeTarget) {
           ctx.save()
           ctx.beginPath()
-          ctx.moveTo(home.x, home.y)
+          ctx.moveTo(port.x, port.y)
           ctx.lineTo(routeTarget.x, routeTarget.y)
           ctx.strokeStyle = '#4af5d8'
           ctx.shadowColor = '#2abfdb'
@@ -346,8 +386,8 @@ export default function Chart(props: Props) {
           const t = (time % 2200) / 2200
           circle(
             ctx,
-            home.x + t * (routeTarget.x - home.x),
-            home.y + t * (routeTarget.y - home.y),
+            port.x + t * (routeTarget.x - port.x),
+            port.y + t * (routeTarget.y - port.y),
             3.5,
             '#8bffe2',
             'white',
@@ -357,11 +397,12 @@ export default function Chart(props: Props) {
       }
       for (const route of game.routes) {
         const p = pts[route.to],
-          probe = !['signal', 'trade', 'ally', 'scan'].includes(route.kind)
-        const returning = route.kind === 'scan'
+          probe = !['signal', 'trade', 'ally', 'scan', 'receipt', 'contract', 'courier'].includes(route.kind)
+        const returning = inbound(route),
+          source = pts[route.from]
         const t = (game.year - route.sent) / (route.due - route.sent)
-        const start = returning ? p : home,
-          dest = returning ? home : p
+        const start = returning ? p : source,
+          dest = returning ? source : p
         const col = returning
           ? '#91ebba'
           : route.kind === 'attack'
@@ -370,8 +411,8 @@ export default function Chart(props: Props) {
               ? '#87edff'
               : '#ffd391'
         ctx.beginPath()
-        ctx.moveTo(home.x, home.y)
-        ctx.lineTo(p.x, p.y)
+        ctx.moveTo(start.x, start.y)
+        ctx.lineTo(dest.x, dest.y)
         ctx.strokeStyle = col + 'a5'
         ctx.lineDashOffset = -(time / 55) % 10
         ctx.stroke()
@@ -413,6 +454,7 @@ export default function Chart(props: Props) {
         circle(ctx, start.x + t * (dest.x - start.x), start.y + t * (dest.y - start.y), 3, col, 'white')
       }
       ctx.setLineDash([])
+      if (planning?.war || layer === '军事') drawWar(ctx, game, pts, time, w, !!planning?.war, selected)
       labels = []
       const candidates = [...game.stars].sort(
         (a, b) =>
@@ -512,11 +554,22 @@ export default function Chart(props: Props) {
                         : '')
         ctx.font = (chosen || owned || signal || !s.id ? 'bold 13' : '12') + 'px "Microsoft YaHei",sans-serif'
         const width = ctx.measureText(label).width
-        const l = { x: x - width / 2, y: y + (chosen ? 39 : signal || !s.id ? 31 : 22), w: width }
+        const battle = planning?.war && planning.ids.includes(s.id)
+        const l = {
+          x: x - width / 2,
+          y: y + (battle ? (w < 570 ? 31 : chosen ? 58 : 49) : chosen ? 39 : signal || !s.id ? 31 : 22),
+          w: width,
+        }
         if (labels.some((b) => l.x < b.x + b.w + 9 && l.x + l.w > b.x - 9 && Math.abs(l.y - b.y) < 19))
           continue
         labels.push({ ...l, id: s.id })
-        ctx.fillStyle = chosen || owned || signal || !s.id ? color : s.report ? '#c2dcf2' : '#8199b2'
+        ctx.fillStyle = battle
+          ? '#fff5cf'
+          : chosen || owned || signal || !s.id
+            ? color
+            : s.report
+              ? '#c2dcf2'
+              : '#8199b2'
         ctx.shadowBlur = 4
         ctx.shadowColor = '#000'
         ctx.fillText(label, l.x, l.y)
@@ -537,7 +590,7 @@ export default function Chart(props: Props) {
           const visible = p.x > 0 && p.y > 0 && p.x < w && p.y < h
           node.hidden = !visible
           if (!visible) continue
-          const spread = tight ? 29 : 43
+          const spread = planning.war ? (tight ? 35 : 53) : tight ? 29 : 43
           const opts = [-1, 1].flatMap((s) =>
             [1, -1].map((f) => ({ x: p.x + f * spread, y: p.y + s * spread })),
           )
@@ -546,7 +599,7 @@ export default function Chart(props: Props) {
             y: Math.max(pad, Math.min(h - reserved, p.y)),
           })
           const penalty = (v: Point) =>
-            [...spots, home, ...badges.map((j) => pts[j])].reduce(
+            [...spots, port, ...badges.map((j) => pts[j])].reduce(
               (sum, o) => sum + Math.max(0, 2 * radius + 10 - distance(v, o)),
               0,
             )
@@ -569,7 +622,7 @@ export default function Chart(props: Props) {
         }
       }
       if (hover && mouse && !planning?.preview && !(latest.current.quick && hover.id === selected)) {
-        const d = distance(hover, game.stars[0])
+        const d = distance(hover, game.stars[base])
         const label =
           hover.name +
           '  ·  ' +

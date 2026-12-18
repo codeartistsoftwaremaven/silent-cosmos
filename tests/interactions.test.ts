@@ -68,7 +68,7 @@ it('快进只跳过空闲回合，有待处理提案时停留', () => {
 it('探测器抵达后显示回传进度，内容到达前保密', () => {
   let g = decide(createGame(123), 'probe')
   for (let i = 0; i < 13; i++) g = advance(g)
-  expect(visible(g).routes).toEqual([{ kind: 'scan', to: 1, sent: 2525, due: 2575 }])
+  expect(visible(g).routes).toEqual([{ kind: 'scan', from: 0, to: 1, sent: 2525, due: 2575 }])
   expect(visible(g).stars[1].report?.richness).toBeUndefined()
   for (let i = 0; i < 5; i++) g = advance(g)
   expect(visible(g).routes).toHaveLength(0)

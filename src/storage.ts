@@ -1,3 +1,4 @@
+import { startWar } from './engine/war'
 import { distance, transit } from './engine/galaxy'
 import { emptyDecisions } from './engine/decisions'
 import type { Game } from './engine/simulation'
@@ -94,8 +95,23 @@ export async function load(slot: Slot) {
         g.version = 6
       }
       if (
+        g?.version === 6 &&
+        Array.isArray(g.world?.colonies) &&
+        g.stars?.length === 100 &&
+        g.stars.every((s: unknown) => !!s)
+      ) {
+        g.war ??= startWar(g.seed, g.stars, g.year, g.world.full, g.world.colonies)
+        g.version = 7
+      }
+      if (
         g &&
-        (g.version !== 6 ||
+        (g.version !== 7 ||
+          !Array.isArray(g.war?.fronts) ||
+          !Array.isArray(g.war?.raids) ||
+          !Array.isArray(g.war?.stock) ||
+          !Array.isArray(g.war?.sold) ||
+          !g.war?.score ||
+          !Array.isArray(g.war.bulletins) ||
           !g.world?.settlements ||
           !Array.isArray(g.world.colonies) ||
           !Array.isArray(g.world?.relics) ||

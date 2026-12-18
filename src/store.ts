@@ -1,3 +1,5 @@
+import type { Port } from './engine/ports'
+import { warOrder, type WarOrder } from './engine/war'
 import { commission, renameColony, type Facility } from './engine/colony'
 import type { Sector, Mission } from './navigation'
 import { restore, ignite, plot, type Sketch, type Solution } from './engine/relics'
@@ -39,13 +41,19 @@ type Overlay =
   | 'relic'
   | 'defense'
   | null
-type Dock = 'bridge' | 'plot' | 'all'
+type Dock = 'bridge' | 'plot' | 'war' | 'all'
 export type Panel = Dock | 'star' | 'civil' | 'research' | 'intel' | 'fleet' | 'diplo' | null
 type Slots = Partial<Record<Slot, Game>>
 type Store = {
   game?: PublicGame
   slots: Slots
   selected: number
+  port: Port
+  setPort: (port: Port) => void
+  front: number | null
+  trading: boolean
+  battle: (id?: number, trading?: boolean) => void
+  actWar: (o: WarOrder) => void
   mission: Mission | null
   setMission: (m: Mission) => void
   sector: Sector
@@ -70,14 +78,14 @@ type Store = {
   storageError: boolean
   rename: (id: number, name: string) => void
   construct: (id: number, kind: Facility) => void
-  build: (key: Project, target?: number) => void
+  build: (key: Project, target?: number, port?: Port) => void
   research: (i: number) => void
   start: (seed: number, full: boolean) => void
   resume: (slot: Slot) => void
-  can: (k: Order | Project, target?: number) => string | undefined
+  can: (k: Order | Project, target?: number, port?: Port) => string | undefined
   manual: () => Promise<void>
   choose: (order: 'signal' | 'probe' | 'ignore') => void
-  command: (order: Order, target?: number) => void
+  command: (order: Order, target?: number, port?: Port) => void
   next: () => void
   skip: () => void
   select: (id: number, center?: boolean) => void
@@ -126,13 +134,49 @@ export const useGame = create<Store>((set, get) => {
       quick: false,
       game: visible(g),
       modal: g.first ? 'signal' : keep,
-      ...(reset || (old && g.year !== old.year) ? { panel: 'bridge' as const, dock: 'bridge' as const } : {}),
-      ...(reset ? { selected: 1, focus: 0, sector: 'survey' as const, waypoint: null } : {}),
+      ...(reset || (old && g.year !== old.year)
+        ? !reset && get().panel === 'war' && !g.ending
+          ? {
+              front: old?.war.start === g.war.start ? get().front : null,
+              trading: get().trading && !g.war.raids.some((r) => !r.guarded),
+            }
+          : { panel: 'bridge' as const, dock: 'bridge' as const }
+        : {}),
+      ...(reset
+        ? {
+            selected: 1,
+            focus: 0,
+            port: null,
+            front: null,
+            trading: false,
+            mission: null,
+            sector: 'survey' as const,
+            waypoint: null,
+          }
+        : {}),
     })
     void persist('auto', g)
   }
   return {
     slots: {},
+    port: null,
+    setPort: (port) => set({ port }),
+    front: null,
+    trading: false,
+    battle: (id, trading = false) =>
+      set((s) => ({
+        trading,
+        dock: 'war',
+        panel: 'war',
+        front: id ?? null,
+        selected: id ?? s.selected,
+        quick: false,
+        message: '',
+        modal: null,
+      })),
+    actWar: (o) => {
+      if (state) show(warOrder(state, o))
+    },
     quick: false,
     sketch: (draft) => {
       if (state) show(plot(state, draft), false, 'relic')
@@ -189,17 +233,19 @@ export const useGame = create<Store>((set, get) => {
     modal: null,
     quality: pref('quality', 1, 2),
     volume: pref('volume', 32, 100),
-    can: (k, target = get().selected) =>
+    can: (k, target = get().selected, port = null) =>
       state &&
-      (k in projects ? projectBlock(state, k as Project, target) : blocked(state, k as Order, target)),
+      (k in projects
+        ? projectBlock(state, k as Project, target, port)
+        : blocked(state, k as Order, target, port)),
     rename: (id, name) => {
       if (state) show(renameColony(state, id, name))
     },
     construct: (id, kind) => {
       if (state) show(commission(state, id, kind))
     },
-    build: (key, target = get().selected) => {
-      if (state) show(project(state, key, target))
+    build: (key, target = get().selected, port = null) => {
+      if (state) show(project(state, key, target, port))
     },
     research: (i) => {
       if (state) show(develop(state, i))
@@ -215,8 +261,8 @@ export const useGame = create<Store>((set, get) => {
     choose: (choice) => {
       if (state) show(decide(state, choice))
     },
-    command: (order, target = get().selected) => {
-      if (state) show(issue(state, order, target))
+    command: (order, target = get().selected, port = null) => {
+      if (state) show(issue(state, order, target, port))
     },
     skip: () => {
       if (!state) return
@@ -241,7 +287,7 @@ export const useGame = create<Store>((set, get) => {
       set((s) => ({
         panel,
         quick: false,
-        dock: panel === 'bridge' || panel === 'all' || panel === 'plot' ? panel : s.dock,
+        dock: panel === 'bridge' || panel === 'all' || panel === 'war' || panel === 'plot' ? panel : s.dock,
         selected: panel === 'plot' ? (s.waypoint ?? s.selected) : s.selected,
       })),
     open: (modal) => set({ modal, quick: false, message: '' }),
