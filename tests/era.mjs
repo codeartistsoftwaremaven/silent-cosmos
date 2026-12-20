@@ -65,7 +65,7 @@ try {
   await click(/聚变阵列/)
   assert.match(await p.locator('.project-note').innerText(), /聚变阵列/)
   await press('Escape')
-  await pass(4)
+  await pass(6)
   await press('w')
   await p.locator('.battle-dest').first().click()
   await click('星环联约')

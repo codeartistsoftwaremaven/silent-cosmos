@@ -50,7 +50,9 @@ export function tideLoss(w: View['world'], roll: number, plan?: Plan) {
     f = d.forecast
   const science = f.kind === '通信风暴' ? w.levels[2] * 3 : 0
   const hardening = w.levels[0] * (f.kind === '磁暴' ? 3 : 1) + w.levels[5] * (f.kind === '碎星雨' ? 3 : 1)
-  const support = Math.min(9, 3 * (w.colonies.length + w.allies.length)) + (f.due - d.lastScan <= 100 ? 5 : 0)
+  const support =
+    Math.min(9, 3 * (w.colonies.filter((id) => !w.blockades[id]).length + w.allies.length)) +
+    (f.due - d.lastScan <= 100 ? 5 : 0)
   const mitigation =
     plan === 'shelter'
       ? f.kind === '磁暴'
@@ -61,7 +63,9 @@ export function tideLoss(w: View['world'], roll: number, plan?: Plan) {
           ? 22
           : 5
         : 0
-  const domes = d.sites.filter((s) => s.ready && s.kind === 'dome' && (!w.nomad || s.id)).length
+  const domes = d.sites.filter(
+    (s) => s.ready && !w.blockades[s.id] && s.kind === 'dome' && (!w.nomad || s.id),
+  ).length
   return (
     Math.max(
       0,
@@ -128,6 +132,7 @@ export function prepare(game: Game, { from, due, plan, target }: Deployment) {
   )
   if (!wave || planBlock(game, wave, plan)) return game
   const g = copyGame(game)
+  g.world.achievements.window = g.world.achievements.deployed = true
   g.human.used.push('prepare')
   g.human.energy -= plans[plan].energy
   g.human.matter -= plans[plan].matter

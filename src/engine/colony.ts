@@ -1,3 +1,4 @@
+import { restriction } from './conflict'
 import { copyGame } from './copy'
 import type { Game } from './simulation'
 import { distance, transit } from './galaxy'
@@ -16,7 +17,7 @@ export type Settlement = {
   levels: Record<Facility, number>
   work: { kind: Facility; due: number }[]
 }
-type Territory = Pick<Game['world'], 'colonies' | 'mines' | 'settlements'>
+type Territory = Pick<Game['world'], 'blockades' | 'colonies' | 'mines' | 'settlements'>
 type View = Pick<Game, 'human' | 'first' | 'ending' | 'year'> & {
   world: Territory & { full: boolean }
   stars: { x: number; y: number }[]
@@ -47,15 +48,21 @@ export function renameColony(game: Game, id: number, text: string) {
 }
 export function colonyOutput(w: Territory, id: number) {
   const levels = w.settlements[id]?.levels
-  const mine = w.mines.includes(id) ? 6 : 0
+  const locked = !!w.blockades[id]
+  const mine = !locked && w.mines.includes(id) ? 6 : 0
+  const actual = (v: number) => (locked ? Math.floor(v / 2) : v)
   return {
-    energy: 5 + (levels?.array ?? 0) * facilities.array.yield,
-    matter: 5 + mine + (levels?.refinery ?? 0) * facilities.refinery.yield,
-    science: 5 + (levels?.campus ?? 0) * facilities.campus.yield,
+    energy: actual(5 + (levels?.array ?? 0) * facilities.array.yield),
+    matter: actual(5 + mine + (levels?.refinery ?? 0) * facilities.refinery.yield),
+    science: actual(5 + (levels?.campus ?? 0) * facilities.campus.yield),
   }
 }
 export function territoryOutput(w: Territory) {
-  const sum = { energy: 0, matter: 6 * w.mines.filter((id) => !w.colonies.includes(id)).length, science: 0 }
+  const sum = {
+    energy: 0,
+    matter: 6 * w.mines.filter((id) => !w.blockades[id] && !w.colonies.includes(id)).length,
+    science: 0,
+  }
   for (const id of w.colonies) {
     const income = colonyOutput(w, id)
     sum.energy += income.energy
@@ -72,11 +79,12 @@ export function construction(g: View, id: number, kind: Facility) {
   const [energy, matter, science] = facilities[kind].price.map((n) => n * next)
   const due = g.year + 2 * transit(distance(g.stars[0], g.stars[id]))
   const reason =
-    next > maxLevel
+    restriction(g.world, id) ??
+    (next > maxLevel
       ? '已排满'
       : g.human.energy < energy || g.human.matter < matter || g.human.science < science
         ? '可用资源不足'
-        : undefined
+        : undefined)
   return { level, next, energy, matter, science, due, pending, reason }
 }
 export function commission(game: Game, id: number, kind: Facility) {
@@ -119,6 +127,10 @@ export function confirmConstruction(g: Game) {
     const site = g.world.settlements[id]
     if (!site?.work.length) continue
     for (const job of site.work) {
+      if (g.world.blockades[id]) {
+        job.due++
+        continue
+      }
       if (job.due !== g.year) continue
       const level = ++site.levels[job.kind]
       const f = facilities[job.kind]

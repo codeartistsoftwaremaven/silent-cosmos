@@ -584,11 +584,17 @@ export default function Chart(props: Props) {
           continue
         const baseName =
           s.name +
-          (game.world.colonies.includes(s.id)
-            ? ' · ' + (game.world.settlements[s.id]?.name ?? '殖民地')
-            : game.world.mines.includes(s.id)
-              ? ' · 矿场'
-              : '')
+          (game.world.blockades[s.id]
+            ? game.world.colonies.includes(s.id)
+              ? ' · 封港'
+              : game.world.mines.includes(s.id)
+                ? ' · 停产'
+                : ' · 封锁'
+            : game.world.colonies.includes(s.id)
+              ? ' · ' + (game.world.settlements[s.id]?.name ?? '殖民地')
+              : game.world.mines.includes(s.id)
+                ? ' · 矿场'
+                : '')
         const label =
           planning && w < 600
             ? (game.world.settlements[s.id]?.name ?? s.name)

@@ -1,3 +1,4 @@
+import { pursuit, searchState } from './hunt'
 import { distance, random, transit, type Point } from './galaxy'
 import { record, send } from './campaign'
 import type { Civil, Game, Packet } from './simulation'
@@ -7,6 +8,7 @@ export type Policy = '勘探' | '互市' | '封锁' | '复仇' | '隐遁'
 export type Bond = { trust: number; fear: number; hate: number; profit: number; truce: number; last: number }
 export const freshLife = (seed: number) => ({
   rng: seed >>> 0,
+  search: searchState(),
   capital: 22,
   budget: 0,
   industry: [0, 0, 0],
@@ -111,7 +113,14 @@ function learn(c: Civil, p: Packet) {
   if ((c.intel[p.from]?.year ?? 0) <= p.sent) c.intel[p.from] = { year: p.sent, tech: p.tech, origin: '信号' }
 }
 // The decision maker has no access to other civilizations or hidden richness.
-export function intent(c: Civil, chart: Point[], year: number) {
+export function intent(
+  c: Civil,
+  chart: Point[],
+  year: number,
+): { change: boolean; branch: number | null } & (
+  | { order?: undefined }
+  | { order: 'recon' | 'hunt' | 'expand' | 'war' | 'hail'; to: number }
+) {
   const l = c.life,
     m = c.mind
   l.capital = Math.min(120, l.capital + 5 + Object.values(l.territory).reduce((a, b) => a + b, 0))
@@ -166,6 +175,8 @@ export function intent(c: Civil, chart: Point[], year: number) {
   const change = before !== updated
   const idle = { change, branch: upgrade ? research : null }
   if (updated === '隐遁') return idle
+  const hunt = pursuit(c, chart, year)
+  if (hunt) return { ...idle, ...hunt }
   if (
     l.capital >= 20 &&
     Object.keys(l.territory).length + l.pending.length < 3 &&
@@ -211,9 +222,17 @@ export function pulse(g: Game, c: Civil) {
   if (next.change) record(g, name + '转向' + c.life.policy + '战略。')
   if (next.branch !== null)
     record(g, name + '投入' + paths[next.branch] + '研究，科技达到 ' + c.tech + ' 级。')
-  if (!('order' in next)) return
+  if (!next.order) return
   const { to, order } = next
-  if (order === 'expand') send(g, order, c.id, to, c.tech, Math.min(0.84, 0.44 + 0.06 * c.life.industry[1]))
+  if (order === 'recon') {
+    send(g, 'recon', c.id, to, 0, 0.8)
+    record(g, name + '追踪工业余热，向' + g.stars[to].name + '派出侦察器。')
+  } else if (order === 'hunt') {
+    send(g, 'warn', c.id, to, c.tech, 1, 0, undefined, to)
+    send(g, 'strike', c.id, to, c.tech, 0.56, 0, undefined, to)
+    record(g, name + '收到侦察回传，向' + g.stars[to].name + '派出猎杀舰队。')
+  } else if (order === 'expand')
+    send(g, order, c.id, to, c.tech, Math.min(0.84, 0.44 + 0.06 * c.life.industry[1]))
   else if (order === 'war') {
     send(g, order, c.id, to, c.tech, 0.6, c.life.industry[0])
     record(
@@ -227,6 +246,17 @@ export function pulse(g: Game, c: Civil) {
     )
   } else send(g, order, c.id, to, c.trait === '清除者' ? 1 : c.tech)
 }
+export function retire(g: Game, id: number) {
+  const w = g.world
+  w.achievements.pact ||= w.allies.includes(id)
+  w.achievements.contact ||= g.contacts.includes(id)
+  w.allies = w.allies.filter((i) => i !== id)
+  if (w.allies.length < 3) w.allianceTurns = 0
+  g.contacts = g.contacts.filter((i) => i !== id)
+  delete g.delegates[id]
+  w.domain.awaiting = w.domain.awaiting.filter((i) => i !== id)
+  delete w.domain.dispatches[id]
+}
 export function receiveLife(g: Game, p: Packet, c?: Civil) {
   const k = p.kind,
     name = g.stars[p.to].name,
@@ -235,11 +265,12 @@ export function receiveLife(g: Game, p: Packet, c?: Civil) {
     if (!p.to) {
       if (p.signature && !g.stats.confirmed.some((r) => r.id === p.from))
         g.stats.confirmed.push({ id: p.from, trait: p.signature })
-      if (!g.known[p.from]?.tech || (g.known[p.from]?.year ?? 0) > p.sent) return true
-      g.known[p.from] = { ...g.known[p.from]!, year: p.sent, tech: 0, origin: '观测' }
-      g.world.allies = g.world.allies.filter((id) => id !== p.from)
-      g.contacts = g.contacts.filter((id) => id !== p.from)
-      delete g.delegates[p.from]
+      const old = g.known[p.from]
+      const known =
+        !!old?.tech || g.contacts.includes(p.from) || g.world.allies.includes(p.from) || !!g.delegates[p.from]
+      retire(g, p.from)
+      if (!known) return true
+      if (old && old.year <= p.sent) g.known[p.from] = { ...old, year: p.sent, tech: 0, origin: '观测' }
       record(
         g,
         source + '的最后一束信号抵达。' + p.sent + ' 年母星辐射骤升，此后再无回音。',

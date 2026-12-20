@@ -21,13 +21,15 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import type { PublicGame } from './engine/simulation'
-import { banners, battlePlan, canDefend, raidCost, market, offerBlock } from './engine/war'
+import { maskCost } from './engine/hunt'
+import { warContact, banners, battlePlan, canDefend, raidCost, market, offerBlock } from './engine/war'
 import { force, lenses, remaining, tint, type Spot, type Lens } from './situation'
 import { useGame } from './store'
 import { MapTabs } from './Expedition'
 import { portName } from './PortPicker'
 
 const icons: Record<Spot['kind'], LucideIcon> = {
+  recon: Radio,
   battle: Swords,
   raid: ShieldAlert,
   strike: ShieldAlert,
@@ -127,7 +129,7 @@ export function SituationLink({ g, items }: { g: PublicGame; items: Spot[] }) {
           {alert.caption} · {remaining(g, alert)}
         </b>
       ) : (
-        g.world.full && <b>{fights ? fights + ' 处战线' : '战报已达'}</b>
+        g.world.full && <b>{fights ? fights + ' 处战线' : g.war.fronts.length ? '战报已达' : '监听中'}</b>
       )}
     </button>
   )
@@ -190,6 +192,26 @@ export function SituationList({ g, items, active, review }: { review?: () => voi
 function Operations({ g, s }: { g: PublicGame; s: Spot }) {
   const { battle, actWar, port, fleet, open, plot, systemAt, select, tab } = useGame()
   const { front: f, raid: r, id } = s
+  const localFront = g.war.fronts.find((t) => t.id === id)
+  const inspect = localFront ? (
+    <button onClick={() => battle(id)}>{localFront.winner ? '查看战报' : '查看战线'}</button>
+  ) : null
+  if (s.kind === 'recon') {
+    const cost = maskCost(g.world.levels[4])
+    const poor = g.human.energy < cost.energy || g.human.science < cost.science
+    return (
+      <>
+        <button onClick={() => tab('research')}>研究隐匿</button>
+        <button
+          className="spot-action"
+          disabled={s.secured || poor}
+          onClick={() => actWar({ kind: 'mask', id, due: s.due! })}
+        >
+          {s.secured ? '已干扰' : poor ? '储备不足' : '干扰扫描'}
+        </button>
+      </>
+    )
+  }
   if (f) {
     const plan = battlePlan(g, f, port, fleet)
     return (
@@ -310,9 +332,9 @@ function Operations({ g, s }: { g: PublicGame; s: Spot }) {
     case 'site':
       return (
         <>
-          <button onClick={() => systemAt(id)}>星系详情</button>
+          {inspect ?? <button onClick={() => systemAt(id)}>星系详情</button>}
           <button onClick={() => plot('industry', id)}>
-            规划开发
+            {g.world.blockades[id] ? '开发限制' : '规划开发'}
             <ChevronRight />
           </button>
         </>
@@ -321,7 +343,7 @@ function Operations({ g, s }: { g: PublicGame; s: Spot }) {
     case 'home':
       return (
         <>
-          <button onClick={() => systemAt(id)}>查看行星</button>
+          {inspect ?? <button onClick={() => systemAt(id)}>查看行星</button>}
           {id ? (
             <button onClick={() => plot('colonies', id)}>
               管理殖民地
@@ -393,7 +415,7 @@ export function SituationOverlay({ g, items, active: s }: Props) {
               {alert.title} · {alert.caption}　余 {remaining(g, alert)}
               <ChevronRight />
             </button>
-          ) : g.world.full && (lens === 'all' || lens === 'war') ? (
+          ) : g.world.full && warContact(g.war) && (lens === 'all' || lens === 'war') ? (
             <button className="score-link" onClick={() => battle()} title="进入战局">
               <i />
               星环联约{' '}

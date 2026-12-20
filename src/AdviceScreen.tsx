@@ -118,6 +118,9 @@ export function AdviceScreen({
     if (!step || g !== useGame.getState().game) return
     deck.accepted()
     switch (step.kind) {
+      case 'mask':
+        actWar({ kind: 'mask', id: step.id, due: step.due })
+        break
       case 'escort':
         actWar({ kind: 'defend', raid: step.raid })
         break
@@ -164,7 +167,7 @@ export function AdviceScreen({
   if (!step) return null
   const person = council[step.by]
   const event = step.kind === 'decision' ? incidents[step.event] : null
-  const urgent = event || step.kind === 'escort' || step.kind === 'deploy'
+  const urgent = event || step.kind === 'mask' || step.kind === 'escort' || step.kind === 'deploy'
   return (
     <div className="advice-screen">
       <section className={'transmission' + (urgent ? ' priority' : '')} aria-label="顾问建议">
@@ -190,6 +193,13 @@ export function AdviceScreen({
               {event ? (
                 <button onClick={() => open('decision')}>
                   {event.title} · 查看方案
+                  <ArrowRight />
+                </button>
+              ) : step.kind === 'mask' ? (
+                <button
+                  onClick={() => useGame.getState().overview('recon-' + step.id + '-' + step.due, 'war')}
+                >
+                  侦察预警 · 查看星图
                   <ArrowRight />
                 </button>
               ) : step.kind === 'escort' ? (

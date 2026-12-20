@@ -309,7 +309,7 @@ function missionFor(g: PublicGame, id: number, sector: Sector, requested: Missio
   return { options, kind, info: course(g, id, kind, port) }
 }
 function MissionChoice({ g, id, sector, can }: Props) {
-  const { mission, setMission, port } = useGame()
+  const { mission, setMission, port, battle } = useGame()
   const { options, kind, info } = missionFor(g, id, sector, mission, port)
   const reason = can(kind, id, port)
   return (
@@ -344,12 +344,17 @@ function MissionChoice({ g, id, sector, can }: Props) {
         )}
       </div>
       <p>
-        {notes[kind]}
+        {!(reason?.includes('封锁') || reason?.includes('交战区')) && notes[kind]}
         {kind === 'signal' && interceptRisk(g, info.from, g.human.exposure + info.exposure) && (
           <strong className="blocked-note">发信后暴露度将达到 50% 以上，赤潮军团可能追踪到出发港。</strong>
         )}
         {info.bonus > 0 ? ' 首次测绘额外获得 ' + info.bonus + ' 科研。' : ''}
       </p>
+      {g.war.fronts.some((f) => f.id === id) && (
+        <button className="map-link" onClick={() => battle(id)}>
+          查看战线与封锁时间
+        </button>
+      )}
       <div className="fuel">
         <span>{kind === 'signal' && g.human.silent ? '发信将解除静默' : '确认派遣时扣费'}</span>
         <span>暴露 +{info.exposure}</span>

@@ -1,7 +1,9 @@
+import { radiate, receiveSearch, finishSearch } from './hunt'
 import { copyGame } from './copy'
-import { seedSignals, frame, freshLife, clocks, receiveLife, type Life, type Frame } from './life'
+import { retire, seedSignals, frame, freshLife, clocks, receiveLife, type Life, type Frame } from './life'
 import { income, settleSites, receiveEnvoy, type Scheme } from './domain'
-import { startWar, tickWar, broadcast, warnRaid, type War } from './war'
+import { damagePort } from './conflict'
+import { publicWar, startWar, tickWar, broadcast, warnRaid, type War } from './war'
 import { baseFor, outbound, portBlock, sameTask, type Port } from './ports'
 import { confirmConstruction, territoryOutput, type Facility } from './colony'
 import { surveyBonus } from './survey'
@@ -9,7 +11,7 @@ import { emptyDecisions, settleDecision, stepDecisions, type Decisions } from '.
 import { attackLoss, nextTide } from './defense'
 import { has, hasSite } from './relics'
 import { reaction, personality } from './ai'
-import { arrive, evolve, finish, initCampaign, send as launch, speed, type Project } from './campaign'
+import { arrive, emit, evolve, finish, initCampaign, send as launch, speed, type Project } from './campaign'
 import { distance, galaxy, random, transit, type Star } from './galaxy'
 
 export type Order = 'research' | 'plant' | 'station' | 'probe' | 'signal' | 'silence'
@@ -66,6 +68,7 @@ export type Packet = {
     | 'warn'
     | 'observe'
     | Project
+    | 'withdraw'
     | 'failure'
     | 'mined'
     | 'colonized'
@@ -76,6 +79,10 @@ export type Packet = {
     | 'exchange'
     | 'war'
     | 'expand'
+    | 'heat'
+    | 'sample'
+    | 'recon'
+    | 'watch'
     | 'ancient'
     | 'ruin'
     | 'armistice'
@@ -117,7 +124,7 @@ export type Civil = {
 export type Entry = { year: number; text: string; level: 'info' | 'alert' | 'good'; target?: number }
 export type Game = {
   world: ReturnType<typeof initCampaign>
-  version: 8
+  version: 9
   frames: Frame[]
   stats: ReturnType<typeof clocks>
   war: War
@@ -145,6 +152,7 @@ export type Game = {
       | 'beacon'
       | 'prepare'
       | 'sortie'
+      | 'mask'
       | 'escort'
       | 'barter'
       | 'planet'
@@ -191,7 +199,7 @@ export function createGame(seed: number, full = false): Game {
   world.history.push({ year: 2350, text: '天苑四发出数学信标。', level: 'info' })
   const g: Game = {
     world,
-    version: 8,
+    version: 9,
     frames: [],
     stats: clocks(),
     war: startWar(seed, stars, 2400, full),
@@ -299,13 +307,6 @@ export function blocked(g: Game, order: Order, target: number, port: Port = null
   const [e, m, s] = costs[order]
   if (e > h.energy || m > h.matter || s > h.science) return '可用资源不足'
 }
-function emit(g: Game, except: number, base = 0) {
-  const h = g.human
-  for (const c of g.aliens) {
-    if (c.id === except || random(g) * 100 >= h.exposure - g.world.levels[4] * 9) continue
-    launch(g, 'leak', base, c.id, h.tech, 1, h.exposure, undefined, base)
-  }
-}
 
 export function issue(game: Game, order: Order, target = 0, port: Port = null) {
   if (blocked(game, order, target, port)) return game
@@ -341,7 +342,12 @@ export function issue(game: Game, order: Order, target = 0, port: Port = null) {
     case 'silence':
       h.silent = true
       h.exposure -= 16
-      log(g, '关闭主动广播。已发射的信号将继续传播。')
+      log(
+        g,
+        g.world.full
+          ? '无线电已静默。工业余热仍可被侦测，隐匿科技可降低风险。'
+          : '关闭主动广播。已发射的信号将继续传播。',
+      )
       break
     case 'probe': {
       h.exposure += 10
@@ -369,7 +375,7 @@ export function issue(game: Game, order: Order, target = 0, port: Port = null) {
   }
   h.exposure = clamp(h.exposure)
   if (order === 'signal') broadcast(g, base)
-  if (order === 'signal' || order === 'probe') emit(g, target, base)
+  if (order === 'signal' || order === 'probe') emit(g, [target], base)
   return g
 }
 export function decide(g: Game, choice: 'signal' | 'probe' | 'ignore') {
@@ -384,6 +390,7 @@ export function decide(g: Game, choice: 'signal' | 'probe' | 'ignore') {
 // AI receives a historical report only. No current human attributes enter its policy.
 function receive(g: Game, p: Packet) {
   const c = g.aliens.find((a) => a.alive && (a.id === p.to || a.outposts.includes(p.to)))
+  if (g.world.full && receiveSearch(g, p, c)) return
   if (g.world.full && receiveLife(g, p, c)) return
   if (p.kind === 'envoy' || p.kind === 'dispatch') {
     receiveEnvoy(g, p, c)
@@ -455,7 +462,8 @@ function receive(g: Game, p: Packet) {
         '，稳定度下降 ' +
         damage +
         '。' +
-        (plan === 'evacuate' ? '疏散完毕，人口无损。' : plan === 'intercept' ? '拦截阵列已启用。' : ''),
+        (plan === 'evacuate' ? '疏散完毕，人口无损。' : plan === 'intercept' ? '拦截阵列已启用。' : '') +
+        (plan === 'intercept' ? '' : damagePort(g, port)),
       'alert',
       p.from,
     )
@@ -471,16 +479,28 @@ function receive(g: Game, p: Packet) {
           : p.kind === 'warn'
             ? '警告'
             : '观测'
+  if (
+    p.kind === 'reply' &&
+    (g.stats.confirmed.some((c) => c.id === p.from) || (old?.tech === 0 && old.year >= p.sent))
+  )
+    return
   const surveyed = p.kind === 'courier' || p.kind === 'scan' || p.kind === 'observe'
   const richness = surveyed ? star.richness : old?.richness
   g.known[p.from] =
     old && old.year > p.sent ? { ...old, richness } : { year: p.sent, tech: p.tech, origin, richness }
+  if (
+    surveyed &&
+    !p.tech &&
+    (!old || p.sent >= old.year) &&
+    (g.contacts.includes(p.from) || g.world.allies.includes(p.from))
+  )
+    retire(g, p.from)
   if (p.kind === 'courier') {
     log(g, star.name + '商队情报已送达，资源与文明读数已更新。', 'good', p.from)
     return
   }
   if (p.kind === 'reply') {
-    if (g.stats.confirmed.some((c) => c.id === p.from)) return
+    g.world.achievements.contact = true
     if (!g.contacts.includes(p.from)) g.contacts.push(p.from)
     // A relay can confirm receipt, but only a signed reply identifies a leader.
     if (p.signature) g.delegates[p.from] = { trait: p.signature, sent: p.sent }
@@ -507,6 +527,7 @@ function receive(g: Game, p: Packet) {
     log(g, star.name + '探测数据传回，科研点 +' + reward + '。' + note, 'good', p.from)
   } else if (p.kind === 'warn') {
     const eta = p.sent + transit(distance(star, g.stars[port]), 0.56)
+    g.world.achievements.window = true
     g.world.warnings.push({ from: p.from, due: eta, tech: p.tech, ...(port ? { target: port } : {}) })
     log(
       g,
@@ -537,7 +558,7 @@ function economy(g: Game) {
     h.stability = clamp(h.stability + (has(g.world, 'garden') ? 3 : 1))
   }
   if (g.world.beacon) h.exposure = 100
-  if (!h.silent && h.exposure >= 25) emit(g, -1)
+  if (!h.silent && h.exposure >= 25) emit(g, [])
   h.exposure = g.world.beacon
     ? 100
     : clamp(h.exposure - ((h.silent ? 12 : 5) + 2 * g.world.levels[4] + (has(g.world, 'veil') ? 8 : 0)))
@@ -571,6 +592,7 @@ function economy(g: Game) {
 export function advance(game: Game) {
   if (game.ending || game.first) return game
   const g = copyGame(game)
+  radiate(g)
   economy(g)
   const previous = game.log.length
   for (let i = 0; i < 10; i++) {
@@ -578,13 +600,15 @@ export function advance(game: Game) {
     const due = g.queue.filter((p) => p.due === g.year)
     g.queue = g.queue.filter((p) => p.due !== g.year)
     for (const p of due) receive(g, p)
-    confirmConstruction(g)
+    if (g.world.intruders.length) finishSearch(g)
     tickWar(g)
+    confirmConstruction(g)
     settleSites(g)
   }
   g.known[0]!.year = g.year
   if (g.world.relics.length && g.world.relics.length < 4 && !hasSite(game) && hasSite(g))
     log(g, '新的遗迹光谱已送达。点击「遗迹」继续复原。', 'good')
+  if (g.world.full && nextTide(g.year) - g.year <= 20) g.world.achievements.window = true
   const sequel = settleDecision(g)
   evolve(g)
   finish(g)
@@ -644,7 +668,7 @@ export function visible(g: Game) {
   return {
     world,
     replay,
-    war: g.war,
+    war: publicWar(g),
     decisions: { current: g.decisions.current, followup: g.decisions.followup },
     stars,
     human,

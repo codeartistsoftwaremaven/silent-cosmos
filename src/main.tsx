@@ -123,7 +123,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 2.7.0 <span /> 星区态势
+        版本 2.8.0 <span /> 黑暗中的猎手
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -532,7 +532,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 2.7.0　·　星区态势
+              版本 2.8.0　·　黑暗中的猎手
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />

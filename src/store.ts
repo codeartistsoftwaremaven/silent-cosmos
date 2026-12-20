@@ -143,6 +143,7 @@ export const useGame = create<Store>((set, get) => {
     set({
       quick: false,
       game: visible(g),
+      ...(g.world.blockades[get().port ?? 0] ? { port: null } : {}),
       modal: g.first ? 'signal' : keep,
       ...(reset || (old && g.year !== old.year)
         ? !reset && get().panel === 'overview' && !g.ending

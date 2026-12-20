@@ -1,3 +1,4 @@
+import { restriction } from './engine/conflict'
 import { baseFor, type Port } from './engine/ports'
 import { distance, transit } from './engine/galaxy'
 import { projects } from './engine/campaign'
@@ -106,6 +107,8 @@ export function targets(g: PublicGame, sector: Sector, port: Port = null): numbe
   return [...new Set([...choices, ...unknown])].slice(0, 3)
 }
 export function destinationSummary(g: PublicGame, id: number, sector: Sector, port: Port = null) {
+  if ((sector === 'colonies' || sector === 'industry') && g.world.blockades[id])
+    return restriction(g.world, id)!
   if (sector === 'colonies') {
     const n = g.world.settlements[id]?.work.length ?? 0
     return n ? n + ' 项在建' : '管理领地'

@@ -1,8 +1,10 @@
+import { maskExposure, maskCost } from './hunt'
+import { embargoStart, margin, reported, relieved, damagePort } from './conflict'
 import { copyGame } from './copy'
 import type { Game, PublicGame } from './simulation'
 import { distance, transit, random, type Point } from './galaxy'
 import { baseFor, portBlock, type Port } from './ports'
-import { record, send } from './campaign'
+import { emit, record, send } from './campaign'
 
 export const banners = { blue: '星环联约', red: '赤潮军团', neutral: '中立旁观' } as const
 export type Banner = keyof typeof banners
@@ -18,6 +20,7 @@ export type Sortie = { fleet?: Fleet; from: number; sent: number; due: number; p
 export type Front = {
   id: number
   relay: number
+  detected?: number
   clash: number
   news: number
   blue: number
@@ -38,6 +41,7 @@ export type Raid = {
 export const goods = { fuel: '燃料舱', ore: '合金货箱', chart: '委托侦察', sell: '出售测绘情报' } as const
 export type Offer = keyof typeof goods
 export type WarOrder =
+  | { kind: 'mask'; id: number; due: number }
   | { kind: 'pledge'; side: Banner }
   | { kind: 'sortie'; fleet?: Fleet; id: number; port: Port }
   | { kind: 'defend'; raid: string }
@@ -65,6 +69,7 @@ function theatres(
   start: number,
   score: War['score'],
   colonies: number[],
+  mines: number[] = [],
 ): Front[] {
   const rng = { rng: seed ^ (start * 73856093) }
   const used = new Set([0, ...colonies])
@@ -82,7 +87,14 @@ function theatres(
       n === 0
         ? Math.floor(random(rng) * Math.min(3, choices.length))
         : Math.floor(random(rng) * choices.length)
-    const { id, d, relay } = choices[index]
+    const shipping =
+      n === 2
+        ? [...new Set([...colonies, ...mines])]
+            .reverse()
+            .map((id) => ({ id, d: distance(stars[id], stars[0]), relay: 0 }))
+            .find((s) => s.d <= 46 && (colonies.includes(s.id) || !used.has(s.id)))
+        : undefined
+    const { id, d, relay } = shipping ?? choices[index]
     used.add(id)
     const clash = start + 44 + n * 13
     return [
@@ -117,6 +129,12 @@ export function startWar(
     bulletins: [],
   }
 }
+export function publicWar(g: Game): War {
+  const { broadcastSent, ...war } = g.war
+  return { ...war, fronts: war.fronts.filter((f) => reported(f, g.year)) }
+}
+export const warContact = (w: War) =>
+  !!(w.fronts.length || w.raids.length || w.score.blue || w.score.red || w.side !== 'neutral')
 export function battlePlan(g: View, f: Front, port: Port, fleet: Fleet = defaultFleet) {
   const from = baseFor(g, f.id, portBlock(g, f.id, port) ? null : port),
     side = g.war.side
@@ -145,8 +163,9 @@ export function battlePlan(g: View, f: Front, port: Port, fleet: Fleet = default
     heavy > 3 ||
     light + heavy < 1 ||
     !Object.hasOwn(tactics, tactic)
-  const reason =
-    !observer && invalid
+  const reason = !reported(f, g.year)
+    ? '尚未收到战区情报'
+    : !observer && invalid
       ? '请编入 1 至 4 艘轻舰或 1 至 3 艘重舰'
       : (portBlock(g, f.id, port) ??
         (g.year >= f.clash
@@ -204,6 +223,13 @@ export function offerBlock(g: View, item: Offer, id?: number, port: Port = null)
 }
 export function warAvailable(g: PublicGame) {
   if (!g.world.full) return false
+  const cost = maskCost(g.world.levels[4])
+  if (
+    g.world.intruders.some((s) => !s.masked) &&
+    g.human.energy >= cost.energy &&
+    g.human.science >= cost.science
+  )
+    return true
   if (
     g.war.raids.some((r) => canDefend(g, r)) ||
     g.war.fronts.some((f) => !battlePlan(g, f, null, { light: 1, heavy: 0, tactic: 'flank' }).reason)
@@ -232,8 +258,32 @@ export function warOrder(game: Game, order: WarOrder) {
     w = g.war,
     h = g.human
   switch (order.kind) {
+    case 'mask': {
+      const s = g.world.intruders.find((s) => s.id === order.id && s.due === order.due)
+      const cost = maskCost(g.world.levels[4])
+      if (!s || s.masked || s.due <= g.year || h.energy < cost.energy || h.science < cost.science) return game
+      h.energy -= cost.energy
+      h.science -= cost.science
+      // The blinded receiver cannot identify the pulse. Other listeners can.
+      const receivers = g.queue
+        .filter((p) => p.kind === 'watch' && p.to === s.id && p.due === s.due)
+        .map((p) => p.from)
+      h.exposure = Math.min(100, h.exposure + maskExposure)
+      emit(g, receivers, s.id)
+      s.masked = true
+      h.used.push('mask')
+      record(
+        g,
+        g.stars[s.id].name + '已部署干扰。侦察器将读到噪声，脉冲可能被其他文明截获。',
+        true,
+        'good',
+        s.id,
+      )
+      break
+    }
     case 'pledge':
-      if (!Object.hasOwn(banners, order.side) || order.side === w.side) return game
+      if (!warContact(publicWar(g)) || !Object.hasOwn(banners, order.side) || order.side === w.side)
+        return game
       w.side = order.side
       record(g, '人类立场变更为「' + banners[w.side] + '」。已派出的舰队继续原有任务。', true)
       break
@@ -318,14 +368,17 @@ export function warOrder(game: Game, order: WarOrder) {
 }
 // An exposed broadcast travels outward before a raider can learn where it came from.
 export function interceptRisk(g: View, port: number, exposure: number) {
-  if (!g.world.full || g.war.broadcastSent || g.war.side === 'red' || exposure < 50) return
+  return intercept(g, port, exposure, true)
+}
+function intercept(g: View, port: number, exposure: number, preview: boolean) {
+  if (!g.world.full || (!preview && g.war.broadcastSent) || g.war.side === 'red' || exposure < 50) return
   const range = (f: Front) => transit(distance(g.stars[f.id], g.stars[port]))
   return g.war.fronts
-    .filter((f) => f.id !== port && g.year + range(f) <= f.clash)
+    .filter((f) => (!preview || reported(f, g.year)) && f.id !== port && g.year + range(f) <= f.clash)
     .sort((a, b) => range(a) - range(b))[0]
 }
 export function broadcast(g: Game, port: number) {
-  const front = interceptRisk(g, port, g.human.exposure)
+  const front = intercept(g, port, g.human.exposure, false)
   if (!front) return
   g.war.broadcastSent = true
   send(g, 'broadcast', port, front.id, 0, 1, 0, undefined, port)
@@ -348,6 +401,60 @@ export function warnRaid(g: Game, from: number, to: number, faction: Side, sent:
     true,
   )
 }
+// A fresh scan, intercepted warning or local port can reveal a front. Even an
+// unobserved battle becomes visible when its light reaches the receiving relay.
+export function detectFronts(g: Game, migrating = false) {
+  const w = g.world,
+    y = g.year
+  for (const f of g.war.fronts) {
+    const report = g.known[f.id]
+    const contact =
+      report &&
+      report.year >= g.war.start &&
+      report.year <= y &&
+      (report.richness !== undefined || report.origin === '警告')
+    const local = (w.colonies.includes(f.id) || w.mines.includes(f.id)) && y >= g.war.start + f.news - f.clash
+    if (!reported(f, y)) {
+      if (
+        !(
+          contact ||
+          local ||
+          y >= f.news ||
+          g.war.raids.some((r) => r.from === f.id && r.sent >= g.war.start) ||
+          (migrating && f.sorties.length)
+        )
+      )
+        continue
+      f.detected = y
+      if (!migrating && y < f.news)
+        record(
+          g,
+          g.stars[f.id].name + '战区信号抵达，' + f.clash + ' 年交战，' + f.news + ' 年接收战报。',
+          true,
+          'info',
+        )
+    }
+    if (y >= embargoStart(f) && y < f.news + margin && !relieved(f)) {
+      const b = (w.blockades[f.id] ??= { battle: 0, damage: 0 })
+      if (!b.battle && !migrating) {
+        const affected = w.colonies.includes(f.id) || w.mines.includes(f.id)
+        const impact = w.colonies.includes(f.id)
+          ? '殖民地停建、停航，产出减半。'
+          : w.mines.includes(f.id)
+            ? '矿场停产。'
+            : '暂停采矿和殖民。'
+        record(
+          g,
+          g.stars[f.id].name + '航道封锁，' + impact + '预计 ' + (f.news + margin) + ' 年解封。',
+          true,
+          affected ? 'alert' : 'info',
+          affected ? f.id : undefined,
+        )
+      }
+      b.battle = f.news + margin
+    }
+  }
+}
 export function tickWar(g: Game) {
   if (!g.world.full) return
   const w = g.war,
@@ -355,10 +462,10 @@ export function tickWar(g: Game) {
   if ((y - 2400) % 30 === 0) w.stock = []
   if (y >= w.start + cycle) {
     w.start = y
-    w.fronts = theatres(g.seed, g.stars, y, w.score, g.world.colonies)
+    w.fronts = theatres(g.seed, g.stars, y, w.score, g.world.colonies, g.world.mines)
     delete w.broadcastSent
-    announce(g, '航道争夺进入新战区，双方舰队重新集结。')
   }
+  detectFronts(g)
   for (const f of w.fronts) {
     // The opposing force can locate a port only after its reinforcement arrives.
     // The defending port receives the warning at light speed, before the slower raiders.
@@ -388,7 +495,9 @@ export function tickWar(g: Game) {
       } else if (side === winner) {
         g.human.matter += 65
         g.human.science += 42
-        reward = '战利品 +65 物质、+42 科研。'
+        reward = '战利品 +65 物质、+42 科研。增援成功，提前解除战区封锁。'
+        const b = g.world.blockades[f.id]
+        if (b) b.battle = 0
       } else if (side) {
         g.human.stability = Math.max(0, g.human.stability - 5)
         reward = '远征失利，稳定度 −5。'
@@ -412,10 +521,19 @@ export function tickWar(g: Game) {
     announce(
       g,
       g.stars[r.to].name +
-        (r.guarded ? '护航成功，击退袭击舰队。' : '遭劫掠，物质 −' + loss + '、稳定度 −8。'),
+        (r.guarded
+          ? '护航成功，击退袭击舰队。'
+          : '遭劫掠，物质 −' + loss + '、稳定度 −8。' + damagePort(g, r.to)),
       r.to,
       !r.guarded,
     )
+  }
+  for (const key of Object.keys(g.world.blockades)) {
+    const id = Number(key),
+      b = g.world.blockades[id]!
+    if (Math.max(b.battle, b.damage) > y) continue
+    delete g.world.blockades[id]
+    record(g, g.stars[id].name + '航道恢复，允许采矿、殖民、建设与派遣。', true, 'good', id)
   }
   w.raids = w.raids.filter((r) => r.due > y)
 }

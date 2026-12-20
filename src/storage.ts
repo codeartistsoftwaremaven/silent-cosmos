@@ -1,4 +1,6 @@
-import { upgradeLife } from './engine/life'
+import { searchState } from './engine/hunt'
+import { detectFronts } from './engine/war'
+import { retire, upgradeLife } from './engine/life'
 import { domains } from './engine/domain'
 import { startWar } from './engine/war'
 import { distance, transit } from './engine/galaxy'
@@ -48,6 +50,30 @@ function restoreDelegates(g: Omit<Game, 'version'>) {
   }
 }
 
+function upgradeCampaign(g: Game) {
+  const w = g.world
+  w.blockades ??= {}
+  w.intruders ??= []
+  for (const c of g.aliens) c.life.search ??= searchState()
+  const deployed =
+    !!w.tidePlan ||
+    w.warnings.some((s) => !!s.plan) ||
+    g.log.some((e) => e.text.startsWith('已部署') && e.text.includes('，应对 '))
+  w.achievements = {
+    deployed,
+    window:
+      deployed ||
+      !!w.warnings.length ||
+      (w.full && g.year >= 2480) ||
+      g.log.some((e) => e.text.includes('方向发现来袭舰队')),
+    contact: !!g.contacts.length || !!w.traded.length || g.log.some((e) => e.text.includes('双向接触，')),
+    pact: !!w.allies.length || g.log.some((e) => e.text.includes('接受同盟条约')),
+  }
+  for (const id of new Set([...g.contacts, ...w.allies, ...g.stats.confirmed.map((c) => c.id)])) {
+    if (g.known[id]?.tech === 0 || g.stats.confirmed.some((c) => c.id === id)) retire(g, id)
+  }
+  detectFronts(g, true)
+}
 export async function load(slot: Slot) {
   const database = await connect()
   return new Promise<Game | undefined>((resolve, reject) => {
@@ -115,15 +141,27 @@ export async function load(slot: Slot) {
           return
         }
       }
+      if (g?.version === 8) {
+        try {
+          upgradeCampaign(g)
+          g.version = 9
+        } catch {
+          reject(Error('无法迁移战区档案'))
+          return
+        }
+      }
       if (
         g &&
-        (g.version !== 8 ||
+        (g.version !== 9 ||
+          !g.world?.achievements ||
+          !g.world?.blockades ||
+          !Array.isArray(g.world?.intruders) ||
           !g.world?.domain?.ship ||
           !Array.isArray(g.world.domain.sites) ||
           !Array.isArray(g.frames) ||
           !g.stats ||
           !Array.isArray(g.aliens) ||
-          g.aliens.some((a: Game['aliens'][number]) => !a.life) ||
+          g.aliens.some((a: Game['aliens'][number]) => !a.life?.search) ||
           !Array.isArray(g.war?.fronts) ||
           !Array.isArray(g.war?.raids) ||
           !Array.isArray(g.war?.stock) ||

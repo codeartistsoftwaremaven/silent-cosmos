@@ -459,7 +459,8 @@ function Status({ g }: { g: PublicGame }) {
   )
 }
 function Notices({ g }: { g: PublicGame }) {
-  const { open, battle, panel, trading } = useGame()
+  const { open, battle, panel, trading, overview } = useGame()
+  const intruder = g.world.intruders.find((s) => !s.masked)
   const raid = g.war.raids.filter((r) => !r.guarded).sort((a, b) => a.due - b.due)[0]
   const id = g.decisions.current,
     wave = threat(g)
@@ -471,6 +472,18 @@ function Notices({ g }: { g: PublicGame }) {
           <span>
             <small>临时提案{incidents[id].sequel ? ' · 故事续篇' : ''}　推进将放弃</small>
             {incidents[id].title}
+          </span>
+          <ChevronRight />
+        </button>
+      )}
+      {intruder && panel !== 'overview' && (
+        <button
+          className="desk-notice front-alert"
+          onClick={() => overview('recon-' + intruder.id + '-' + intruder.due, 'war')}
+        >
+          <RadioTower />
+          <span>
+            {portName(g, intruder.id)}发现侦察器 · 余 {intruder.due - g.year} 年　干扰扫描
           </span>
           <ChevronRight />
         </button>
@@ -517,6 +530,7 @@ function Bridge({
     intrigue: '派遣特使',
     sortie: '战区派遣',
     barter: '商队交易',
+    mask: '干扰扫描',
     escort: '港口护航',
     relic: '遗迹复原',
     beacon: '灯塔点火',
@@ -540,21 +554,27 @@ function Bridge({
   const latest = g.log.find(
     (e) => e.level !== 'info' && e.year > g.year - 10 && e !== scan && e !== g.log.at(-1),
   )
-  const urgent = g.decisions.current !== null || !!threat(g) || g.war.raids.some((r) => !r.guarded)
+  const urgent =
+    g.decisions.current !== null ||
+    !!threat(g) ||
+    g.world.intruders.some((s) => !s.masked) ||
+    g.war.raids.some((r) => !r.guarded)
   const finish = deck.short
-  const title = g.war.raids.some((r) => !r.guarded)
-    ? '安排港口护航'
-    : g.decisions.current !== null
-      ? '决定如何回应提案'
-      : threat(g)
-        ? '检查防线预案'
-        : finish
-          ? '推进到 ' + (g.year + 10) + ' 年'
-          : deck.visible && deck.current
-            ? deck.current.kind === 'order' && deck.current.id === 'silence'
-              ? '决定是否保持静默'
-              : '决定是否' + deck.current.title
-            : '选一颗星，规划航线'
+  const title = g.world.intruders.some((s) => !s.masked)
+    ? '应对未知侦察器'
+    : g.war.raids.some((r) => !r.guarded)
+      ? '安排港口护航'
+      : g.decisions.current !== null
+        ? '决定如何回应提案'
+        : threat(g)
+          ? '检查防线预案'
+          : finish
+            ? '推进到 ' + (g.year + 10) + ' 年'
+            : deck.visible && deck.current
+              ? deck.current.kind === 'order' && deck.current.id === 'silence'
+                ? '决定是否保持静默'
+                : '决定是否' + deck.current.title
+              : '选一颗星，规划航线'
   return (
     <section className="scroll bridge" key={g.year}>
       <div className="next-task" aria-live="polite">
@@ -681,7 +701,11 @@ export function Hud({ game: g }: { game: PublicGame }) {
     mission,
   } = useGame()
   const [goal, setGoal] = useState<Goal>('survive')
-  const pending = g.decisions.current !== null || !!threat(g) || g.war.raids.some((r) => !r.guarded)
+  const pending =
+    g.decisions.current !== null ||
+    !!threat(g) ||
+    g.world.intruders.some((s) => !s.masked) ||
+    g.war.raids.some((r) => !r.guarded)
   const [auto, setAuto] = useState(false)
   const deck = useAdvice(g, goal)
   const lab = panel === 'research' && g.world.full

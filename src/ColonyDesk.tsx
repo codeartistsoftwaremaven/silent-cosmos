@@ -1,3 +1,4 @@
+import { restriction } from './engine/conflict'
 import { useState } from 'react'
 import { Atom, Boxes, Building2, Rocket, ChevronRight, Hammer, Orbit, Zap } from 'lucide-react'
 import { useGame } from './store'
@@ -8,7 +9,9 @@ import { projects } from './engine/campaign'
 import './colony.css'
 
 export function ColonyBanner({ g, id }: { g: PublicGame; id: number }) {
-  const rename = useGame((s) => s.rename)
+  const { rename, battle } = useGame()
+  const lock = restriction(g.world, id)
+  const frontline = g.war.fronts.some((f) => f.id === id)
   const [editing, edit] = useState(false)
   const name = colonyName(g, id)
   const [draft, setDraft] = useState(name)
@@ -44,7 +47,7 @@ export function ColonyBanner({ g, id }: { g: PublicGame; id: number }) {
         <>
           <div className="planet-title">
             <strong>{name}</strong>
-            <small>{g.stars[id].name} · 人类殖民星</small>
+            <small>{lock ?? g.stars[id].name + ' · 人类殖民星'}</small>
           </div>
           <button
             className="rename"
@@ -57,9 +60,13 @@ export function ColonyBanner({ g, id }: { g: PublicGame; id: number }) {
           </button>
           <button
             className="manage"
-            onClick={() => document.getElementById('colony-facilities')?.scrollIntoView({ block: 'start' })}
+            onClick={() =>
+              lock && frontline
+                ? battle(id)
+                : document.getElementById('colony-facilities')?.scrollIntoView({ block: 'start' })
+            }
           >
-            建设设施
+            {lock ? (frontline ? '查看战线' : '查看设施') : '建设设施'}
           </button>
         </>
       )}
@@ -69,7 +76,8 @@ export function ColonyBanner({ g, id }: { g: PublicGame; id: number }) {
 
 const icons = { array: Zap, refinery: Boxes, campus: Atom }
 export function ColonyDesk({ g, id }: { g: PublicGame; id: number }) {
-  const { construct, can, build, open, panel, plot, setPort } = useGame()
+  const lock = restriction(g.world, id)
+  const { battle, construct, can, build, open, panel, plot, setPort } = useGame()
   const site = g.world.settlements[id]
   const output = colonyOutput(g.world, id)
   const d = distance(g.stars[0], g.stars[id])
@@ -89,7 +97,15 @@ export function ColonyDesk({ g, id }: { g: PublicGame; id: number }) {
           </button>
         )}
       </div>
+      {lock && <p className="blocked-note">{lock}，产出减半，暂停建设和派遣。</p>}
+      {g.war.fronts.some((f) => f.id === id) && (
+        <button className="map-link" onClick={() => battle(id)}>
+          查看战线
+          <ChevronRight />
+        </button>
+      )}
       <button
+        disabled={!!lock}
         className="map-link launch-port"
         onClick={() => {
           setPort(id)
@@ -111,7 +127,11 @@ export function ColonyDesk({ g, id }: { g: PublicGame; id: number }) {
           科研<b>+{output.science}</b>
         </span>
       </div>
-      <p>以上产出每回合汇入总储备。现在下令，预计 {reply} 年收到建设回执，届时增加产出。</p>
+      {lock ? (
+        <p>以上为封锁期实际产出。解封后自动复工，原有设施无需重建。</p>
+      ) : (
+        <p>以上产出每回合汇入总储备。现在下令，预计 {reply} 年收到建设回执，届时增加产出。</p>
+      )}
       {facilityTypes.map((kind) => {
         const f = facilities[kind],
           job = construction(g, id, kind),
@@ -151,14 +171,14 @@ export function ColonyDesk({ g, id }: { g: PublicGame; id: number }) {
             {job.pending.length > 0 && (
               <small className="building">
                 <Hammer />
-                {job.pending.length} 项在建 · {job.pending[0].due} 年起收到回执
+                {job.pending.length} 项在建 · {lock ? '暂停施工' : job.pending[0].due + ' 年起收到回执'}
               </small>
             )}
           </div>
         )
       })}
       {g.world.mines.includes(id) ? (
-        <p>轨道矿场已上线，物质 +6 已计入本地总产出。</p>
+        <p>{lock ? '轨道矿场停产，物质 +0。' : '轨道矿场已上线，物质 +6 已计入本地总产出。'}</p>
       ) : remote ? (
         <p>
           {remote.task ? '矿场回执' : '采矿船'}在途，预计 {remote.due} 年抵达。
@@ -179,7 +199,9 @@ export function ColonyDesk({ g, id }: { g: PublicGame; id: number }) {
         </button>
       )}
       {site?.work.length ? (
-        <small className="awaiting">共 {site.work.length} 项建设等待回执，可继续安排。</small>
+        <small className="awaiting">
+          共 {site.work.length} 项建设等待回执，{lock ? '解封后继续。' : '可继续安排。'}
+        </small>
       ) : null}
     </section>
   )

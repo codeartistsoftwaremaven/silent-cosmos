@@ -78,7 +78,7 @@ it('敌方反击原出发港，防线区分同一年来自同一方向的不同�
   expect(advance(ready).log.some((e) => e.text.includes('疏散完毕'))).toBe(true)
 })
 it('中立观察仅在战报送达后获得科研，换边不能重复干预同一战场', () => {
-  const g = start(),
+  const g = until(start(), 2420),
     f = g.war.fronts[0]
   const obs = warOrder(g, { kind: 'sortie', port: 0, id: f.id })
   expect(warOrder(obs, { kind: 'sortie', port: null, id: f.id })).toBe(obs)
@@ -93,9 +93,11 @@ it('中立观察仅在战报送达后获得科研，换边不能重复干预同�
   expect(until(g, 2520).war.fronts).not.toEqual(g.war.fronts)
 })
 it('殖民港增援可以改变胜负，敌袭光速预警，护航跨读档有效且不能重复扣费', async () => {
-  const g = start()
+  const g = until(start(), 2420)
   const f = g.war.fronts[0]
-  const port = g.stars.find((s) => s.id > 1 && s.id !== f.id && distance(g.stars[f.id], s) <= 18)!.id
+  const port = g.stars.find(
+    (s) => s.id > 1 && !g.war.fronts.some((b) => b.id === s.id) && distance(g.stars[f.id], s) <= 15,
+  )!.id
   g.world.colonies.push(port)
   f.blue = 6
   f.red = 12
@@ -169,11 +171,13 @@ it('格式 6 存档按当前年份开启战局，原有飞行任务仍发自太�
   const restored = (await load('manual'))!
   expect(restored.war).toEqual(startWar(g.seed, g.stars, 2440, true))
   expect(visible(restored).routes[0]).toMatchObject({ from: 0, to: 1 })
-  expect(restored.version).toBe(8)
+  expect(restored.version).toBe(9)
 })
 
 it('高暴露中立港的信号往返后才会收到追击警告，静默和阵营关系会影响追击', () => {
   const g = start()
+  const seen = advance(g)
+  seen.human.exposure = 35
   g.human.exposure = 35
   const f = g.war.fronts
     .slice()
@@ -184,7 +188,9 @@ it('高暴露中立港的信号往返后才会收到追击警告，静默和阵�
   expect(until(sent, 10 * Math.floor((eta - 1) / 10)).war.raids).toEqual([])
   expect(until(sent, eta).war.raids[0]).toMatchObject({ faction: 'red', from: f.id, to: 0 })
   expect(until(issue(issue(g, 'silence'), 'signal', 1), eta).war.raids).toEqual([])
-  expect(until(issue(warOrder(g, { kind: 'pledge', side: 'red' }), 'signal', 1), eta).war.raids).toEqual([])
+  expect(
+    until(issue(warOrder(seen, { kind: 'pledge', side: 'red' }), 'signal', 1), eta + 10).war.raids,
+  ).toEqual([])
 })
 it('新战区覆盖殖民星航道，战报受当地回传光程限制', () => {
   const g = network()

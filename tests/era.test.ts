@@ -43,7 +43,7 @@ it('存档 7 迁移会撤销未送达的初始情报和据此发出的在途信�
   old.queue = [{ ...p, kind: 'hail', from: p.to, to: p.from, sent: 2400, due: p.due + 100 }]
   await save('manual', old)
   const after = (await load('manual'))!
-  expect(after.version).toBe(8)
+  expect(after.version).toBe(9)
   expect(after.frames).toHaveLength(1)
   expect(after.aliens.find((c) => c.id === p.to)!.intel[p.from]).toBeUndefined()
   expect(after.queue).toContainEqual(p)

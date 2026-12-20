@@ -70,7 +70,7 @@ it('存档格式 2 迁移时保留待选项和已承诺的延迟结果', async (
     const legacy = { ...original, version: 2, decisions: { current, followup } }
     await save('manual', legacy as Game)
     const migrated = (await load('manual'))!
-    expect(migrated.version).toBe(8)
+    expect(migrated.version).toBe(9)
     expect(migrated.decisions.current).toBe(current)
     expect(migrated.decisions.followup).toEqual(followup)
     if (followup) expect(untilEvent(migrated).log[0].text).toContain('第二层解码')

@@ -1,3 +1,4 @@
+import { maskCost, maskExposure } from './engine/hunt'
 import { domainAvailable } from './engine/domain'
 import { warAvailable, canDefend, raidCost, raidLoss, banners } from './engine/war'
 import { baseFor } from './engine/ports'
@@ -21,11 +22,22 @@ type Proposal = {
 }
 export type Advice =
   | Exclude<Step, { kind: 'wait' }>
+  | {
+      kind: 'mask'
+      id: number
+      due: number
+      title: string
+      by: Adviser
+      reason: string
+      cost: readonly number[]
+    }
   | Proposal
   | { kind: 'escort'; raid: string; title: string; by: Adviser; reason: string; cost: readonly number[] }
 
 export function adviceId(a: Advice) {
   switch (a.kind) {
+    case 'mask':
+      return 'mask-' + a.id + '-' + a.due
     case 'escort':
       return 'escort-' + a.raid
     case 'decision':
@@ -122,6 +134,23 @@ export function adviceForTurn(g: PublicGame, goal: Goal, can: Check): Advice[] {
         ' 物质。',
       cost: [raidCost.energy, raidCost.matter, 0],
     }))
+  const mask = maskCost(g.world.levels[4])
+  for (const s of g.world.intruders)
+    if (!s.masked && g.human.energy >= mask.energy && g.human.science >= mask.science)
+      list.push({
+        kind: 'mask',
+        id: s.id,
+        due: s.due,
+        by: 'zhao',
+        title: '干扰' + g.stars[s.id].name + '的侦察器',
+        reason:
+          '对方将在 ' +
+          s.due +
+          ' 年回传工业数据。干扰会阻断这次追踪，暴露度 +' +
+          maskExposure +
+          '。即使保持静默，其他文明也可能截获这次脉冲。',
+        cost: [mask.energy, 0, mask.science],
+      })
   list.push(...proposals(g))
   const h = g.human,
     w = g.world

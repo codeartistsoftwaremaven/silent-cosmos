@@ -1,3 +1,5 @@
+import { restriction, closure, embargoStart } from './engine/conflict'
+import { maskCost, maskExposure } from './engine/hunt'
 import type { PublicGame } from './engine/simulation'
 import { banners, market, raidLoss, type Side, type Front, type Raid } from './engine/war'
 import { attackLoss, outlook, plans, tideLoss } from './engine/defense'
@@ -9,6 +11,7 @@ import { returning, routeName } from './navigation'
 export const lenses = { all: '综合', war: '战况', industry: '建设', news: '通讯', flight: '航行' }
 export type Lens = keyof typeof lenses
 export const colors = {
+  recon: '#ff9b67',
   raid: '#ff725f',
   strike: '#ff725f',
   tide: '#f4a372',
@@ -63,6 +66,32 @@ export function situations(g: PublicGame) {
   const markers: Spot[] = []
   const name = (id: number) => stars[id].name
   const port = (id: number) => (id ? colonyName(g, id) : name(0))
+  for (const s of w.intruders) {
+    const cost = maskCost(w.levels[4])
+    markers.push({
+      key: 'recon-' + s.id + '-' + s.due,
+      kind: 'recon',
+      lens: 'war',
+      id: s.id,
+      title: port(s.id),
+      caption: s.masked ? '已干扰' : '未知侦察器',
+      priority: s.masked ? 7 : 0,
+      due: s.due,
+      urgent: !s.masked,
+      secured: s.masked,
+      detail: s.masked
+        ? '侦察器只能收到噪声。'
+        : '工业数据将于 ' +
+          s.due +
+          ' 年回传。干扰消耗 ' +
+          cost.energy +
+          ' 能源、' +
+          cost.science +
+          ' 科研，暴露度 +' +
+          maskExposure +
+          '。其他文明可能截获脉冲。',
+    })
+  }
   for (const r of war.raids) {
     markers.push({
       key: 'raid-' + r.id,
@@ -142,7 +171,13 @@ export function situations(g: PublicGame) {
       front: f,
       title,
       caption,
-      detail,
+      detail:
+        detail +
+        (w.blockades[f.id]
+          ? restriction(w, f.id) + '，矿场停产，殖民地减产一半。'
+          : !f.winner
+            ? '预计 ' + embargoStart(f) + ' 年封港，增援成功可提前解封。'
+            : ''),
       due: f.winner ? undefined : waiting ? f.news : f.clash,
       priority: f.winner ? 10 : waiting ? 6 : 3,
     })
@@ -224,10 +259,10 @@ export function situations(g: PublicGame) {
       lens: 'industry',
       id,
       title,
-      priority: job ? 4 : id ? 5 : 12,
-      caption: job ? '建设中' : id ? '殖民港' : w.nomad ? '流浪中' : '母星',
-      due: job?.due,
-      detail: economy + project,
+      priority: w.blockades[id] ? 2 : job ? 4 : id ? 5 : 12,
+      caption: w.blockades[id] ? '封港减产' : job ? '建设中' : id ? '殖民港' : w.nomad ? '流浪中' : '母星',
+      due: closure(w, id) || job?.due,
+      detail: economy + (w.blockades[id] ? restriction(w, id) + '，建设暂停，港口关闭。' : project),
     })
   }
   for (const s of stars) {
@@ -262,15 +297,24 @@ export function situations(g: PublicGame) {
         kind: mine ? 'mine' : 'site',
         lens: 'industry',
         title: s.name,
-        caption: mine ? '矿场 +6' : r.richness === undefined ? '无人报告' : '丰度 ' + r.richness + '%',
-        priority: mine ? 8 : 13,
-        detail:
-          r.year +
-          ' 年的' +
-          r.origin +
-          '未发现文明。' +
-          (mine ? '矿场每回合增加 6 物质。' : '可前往开发面板规划采矿。') +
-          (w.levels[5] ? '可规划殖民。' : '研究太空城后可规划殖民。'),
+        caption: w.blockades[id]
+          ? mine
+            ? '矿场停产'
+            : '封锁中'
+          : mine
+            ? '矿场 +6'
+            : r.richness === undefined
+              ? '无人报告'
+              : '丰度 ' + r.richness + '%',
+        priority: w.blockades[id] ? 2 : mine ? 8 : 13,
+        detail: w.blockades[id]
+          ? restriction(w, id) + '，采矿和殖民暂停。'
+          : r.year +
+            ' 年的' +
+            r.origin +
+            '未发现文明。' +
+            (mine ? '矿场每回合增加 6 物质。' : '可前往开发面板规划采矿。') +
+            (w.levels[5] ? '可规划殖民。' : '研究太空城后可规划殖民。'),
       })
     }
   }

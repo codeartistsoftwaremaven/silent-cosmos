@@ -163,7 +163,7 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
   if (ascend) {
     if (!can('ascend')) return project('ascend', '科技、采能环和星际数据齐备。执行后将结束本局。')
     if (!w.colonies.length && !w.traded.length && !g.routes.some((r) => r.kind === 'colony')) {
-      const site = closest((s) => s.report?.tech === 0)
+      const site = closest((s) => s.report?.tech === 0 && !can('colony', s.id))
       if (site && !can('colony', site.id))
         return project('colony', '前往报告显示无人的星系，获取飞升所需数据。暴露度 +8。', site.id)
       if (!site) {

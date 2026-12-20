@@ -5,10 +5,10 @@ import { force, situations, battleKey } from '../src/situation'
 import { frameSituations, spotLayout, overlaps, type SituationView } from '../src/renderer/SituationLayer'
 
 const begin = () => decide(createGame(702451, true), 'ignore')
-it('公开战线与隐藏文明互相独立，未收到的打击警告不在图上', () => {
+it('未收到战报的战线完全隐藏，未收到的打击警告不在图上', () => {
   const g = begin()
   const before = structuredClone(situations(visible(g)))
-  expect(before.filter((s) => s.front)).toHaveLength(3)
+  expect(before.filter((s) => s.front)).toHaveLength(0)
   expect(before.filter((s) => s.kind === 'signal').map((s) => s.id)).toEqual([1])
   g.aliens[1].tech += 3
   g.aliens[1].alive = false
@@ -26,10 +26,13 @@ it('公开战线与隐藏文明互相独立，未收到的打击警告不在图�
 })
 it('未达战报仅显示送达年，已达战报才给出胜方', () => {
   let g = begin()
+  g.human.stations = 2
   const f = g.war.fronts[1]
   const current = () => situations(visible(g)).find((s) => s.key === battleKey(f))!
+  expect(current()).toBeUndefined()
+  for (let i = 0; i < 5; i++) g = advance(g)
   expect(current().due).toBe(f.clash)
-  for (let i = 0; i < 6; i++) g = advance(g)
+  g = advance(g)
   expect(g.year).toBeLessThan(f.news)
   expect(current()).toMatchObject({ caption: '战报在途', due: f.news })
   expect(current().front?.winner).toBeUndefined()
@@ -39,7 +42,7 @@ it('未达战报仅显示送达年，已达战报才给出胜方', () => {
   expect(current().due).toBeUndefined()
 })
 it('战斗预览合并己方增援，护航消耗一次并只保护选定港口', () => {
-  const base = begin()
+  const base = advance(advance(begin()))
   const f = base.war.fronts[0]
   const allied = warOrder(base, { kind: 'pledge', side: 'blue' })
   const g = warOrder(allied, { kind: 'sortie', id: f.id, port: 0 })

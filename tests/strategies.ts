@@ -24,6 +24,7 @@ type Style = {
   active?: string
   voice?: boolean
   adaptive?: boolean
+  mask?: boolean
   side?: Banner
 }
 const names = branches.map((b) => b[0])
@@ -65,6 +66,9 @@ export const strategies: Style[] = [
   { name: '按预报拓荒', adaptive: true, active: 'expand', tech: [5, 1, 2, 0] },
   { name: '按预报飞升', adaptive: true, active: 'ascend', tech: [2, 0, 5, 4, 1, 3] },
   { name: '互市飞升', adaptive: false, active: 'ascend', open: 'signal', tech: [2, 5, 0, 3, 4, 1] },
+  { name: '预报避难城', adaptive: true, active: 'city', tech: [5, 0] },
+  { name: '预报避难城＋干扰', adaptive: true, active: 'city', tech: [5, 0], mask: true },
+  { name: '按预报双科＋干扰', active: 'adaptive', tech: [0, 5], mask: true },
   { name: '援助外交', active: 'relief', tech: [2, 4, 0, 5, 3], adaptive: true },
 ]
 // Plans are built from the public projection only. The executor later applies normal validation.
@@ -84,6 +88,9 @@ function plan(p: PublicGame, s: Style, t: number) {
           plan: k === 'adaptive' || s.adaptive ? tideResponse(w.domain.forecast.kind) : 'shelter',
         }),
       )
+    if (s.mask)
+      for (const v of w.intruders)
+        if (!v.masked) a.push((g) => warOrder(g, { kind: 'mask', id: v.id, due: v.due }))
     for (const wave of w.warnings) if (!wave.plan) a.push((g) => prepare(g, { ...wave, plan: 'intercept' }))
     for (const r of p.war.raids) if (!r.guarded) a.push((g) => warOrder(g, { kind: 'defend', raid: r.id }))
   }
@@ -233,6 +240,8 @@ export function play(seed: number, index: number) {
     actions,
     active,
     idle,
+    scouts: g.log.filter((e) => e.text.includes('发现未知侦察器')).length,
+    hunts: g.world.history.filter((e) => e.text.includes('派出猎杀舰队')).length,
     first: g.stats.firstAttack,
     wars: g.stats.wars,
     stability: g.human.stability,

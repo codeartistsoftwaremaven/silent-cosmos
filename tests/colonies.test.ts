@@ -40,7 +40,7 @@ it('资源决定行动次数，同一回合可以重复建设、研究与派遣�
   expect(advance(last).human.plants).toBe(5)
 })
 it('收到殖民成功回执前无法建设，收到后星图按人类领地处理', () => {
-  let g = start()
+  let g = decide(createGame(702461, true), 'ignore')
   const id = targets(visible(g), 'survey')[0]
   g = issue(g, 'probe', id)
   for (let i = 0; i < 3; i++) g = advance(g)
@@ -110,6 +110,6 @@ it('格式 5 的老殖民地保留矿场、科研和原有产出，可直接开�
   await save('manual', legacy as unknown as Game)
   const loaded = (await load('manual'))!
   expect(loaded).toEqual(g)
-  expect(loaded.version).toBe(8)
+  expect(loaded.version).toBe(9)
   expect(commission(loaded, 3, 'array').world.settlements[3]?.work).toHaveLength(1)
 })

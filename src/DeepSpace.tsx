@@ -1,3 +1,4 @@
+import { restriction } from './engine/conflict'
 import { useState } from 'react'
 import { Orbit, ShieldCheck, Rocket, Wrench, RadioTower, ChevronRight, Zap, Boxes, Atom } from 'lucide-react'
 import { useGame } from './store'
@@ -61,7 +62,20 @@ export function Worlds({
               onClick={() => choose(i)}
             >
               <i data-terrain={biome(g, id, i)} />
-              {i + 1} 号<small>{site ? (site.ready ? '投产' : '建设中') : biome(g, id, i)}</small>
+              {i + 1} 号
+              <small>
+                {site
+                  ? g.world.blockades[id]
+                    ? site.ready
+                      ? site.kind === 'dome'
+                        ? '中断'
+                        : '减产'
+                      : '暂停'
+                    : site.ready
+                      ? '投产'
+                      : '建设中'
+                  : biome(g, id, i)}
+              </small>
             </button>
           )
         })}
@@ -71,19 +85,29 @@ export function Worlds({
           {type}行星 · {orbit + 1} 号
         </b>
         <small>
-          {current
-            ? current.ready
-              ? '项目已投产'
-              : current.due + ' 年完工回报'
-            : completion + ' 年完工回报'}
+          {restriction(g.world, id) ??
+            (current
+              ? current.ready
+                ? '项目已投产'
+                : current.due + ' 年完工回报'
+              : completion + ' 年完工回报')}
         </small>
       </div>
       {current ? (
         <div className="project-note">
           {districts[current.kind].name}　
-          {current.kind === 'dome'
-            ? '抵御辐射潮 −3'
-            : '每回合 +' + current.yield + ' ' + { grid: '能源', yard: '物质', lab: '科研' }[current.kind]}
+          {!current.ready
+            ? g.world.blockades[id]
+              ? '暂停施工'
+              : '建设中'
+            : current.kind === 'dome' && g.world.blockades[id]
+              ? '支援中断'
+              : current.kind === 'dome'
+                ? '抵御辐射潮 −3'
+                : '每回合 +' +
+                  (g.world.blockades[id] ? Math.floor(current.yield / 2) : current.yield) +
+                  ' ' +
+                  { grid: '能源', yard: '物质', lab: '科研' }[current.kind]}
         </div>
       ) : (
         <div className="developments">

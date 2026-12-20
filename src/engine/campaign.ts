@@ -1,9 +1,11 @@
+import type { Intruder } from './hunt'
+import { flightBlock, hostileOrbit, type Blockade } from './conflict'
 import { copyGame } from './copy'
 import { baseFor, portBlock, sameTask, type Port } from './ports'
 import type { Settlement } from './colony'
 import { plans, tideLoss, tideResponse, type Warning, type Plan } from './defense'
 import { has, type Discovery, type Sketch } from './relics'
-import { pulse, fall, bond } from './life'
+import { retire, pulse, fall, bond } from './life'
 import { domains, forecast, sail } from './domain'
 import { distance, random, transit } from './galaxy'
 import type { Civil, Game, Packet, Entry } from './simulation'
@@ -48,6 +50,9 @@ export function initCampaign(full: boolean, seed = 0) {
     domain: domains(seed, 2400),
     full,
     levels: [0, 0, 0, 0, 0, 0],
+    intruders: [] as Intruder[],
+    blockades: {} as Partial<Record<number, Blockade>>,
+    achievements: { window: false, deployed: false, contact: false, pact: false },
     colonies: [] as number[],
     settlements: {} as Partial<Record<number, Settlement>>,
     mines: [] as number[],
@@ -111,6 +116,14 @@ export function send(
   })
   return due
 }
+export function emit(g: Game, except: number[], base = 0) {
+  const h = g.human
+  for (const c of g.aliens) {
+    if (except.includes(c.id) || random(g) * 100 >= h.exposure - g.world.levels[4] * 9) continue
+    send(g, 'leak', base, c.id, h.tech, 1, h.exposure, undefined, base)
+  }
+}
+
 export function projectBlock(g: Game, key: Project, id: number, port: Port = null) {
   const w = g.world,
     h = g.human,
@@ -122,6 +135,11 @@ export function projectBlock(g: Game, key: Project, id: number, port: Port = nul
     if (!id || !g.stars[id]) return '请选择目标星系'
     const reason = portBlock(g, id, key === 'settle' ? 0 : port)
     if (reason) return reason
+    if (['mine', 'colony', 'settle'].includes(key)) {
+      const from = key === 'settle' ? 0 : baseFor(g, id, port)
+      const blocked = flightBlock(g, id, g.year + transit(distance(g.stars[from], g.stars[id]), speed(g)))
+      if (blocked) return blocked
+    }
     if (sameTask(g.queue, key, id)) return '已在途中'
   }
   if ((key === 'mine' && w.mines.includes(id)) || (key === 'colony' && w.colonies.includes(id)))
@@ -141,7 +159,8 @@ export function projectBlock(g: Game, key: Project, id: number, port: Port = nul
   if (w.colonies.includes(id) && ['attack', 'trade', 'ally', 'scout'].includes(key))
     return '己方殖民地，请直接管理'
   if (key === 'trade' && !g.contacts.includes(id)) return '需要双向接触'
-  if (key === 'ally' && (!w.traded.includes(id) || w.allies.includes(id))) return '需要已交换技术的非盟友'
+  if (key === 'ally' && (!g.contacts.includes(id) || !w.traded.includes(id) || w.allies.includes(id)))
+    return '需要已交换技术的非盟友'
   if ((key === 'ark' && w.ark) || (key === 'dyson' && w.dyson)) return '已建成'
   if (key === 'settle' && (!w.nomad || g.queue.some((p) => p.kind === 'settle'))) return '需要流浪中的方舟'
   if (key === 'ascend' && (l.some((n) => n < 3) || !w.dyson)) return '需满级科技和采能环'
@@ -216,6 +235,7 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
     const origin = g.aliens.find((a) => a.id === p.from)
     if (
       !c &&
+      !hostileOrbit(g, p.to) &&
       origin?.alive &&
       !w.colonies.includes(p.to) &&
       !w.mines.includes(p.to) &&
@@ -229,6 +249,32 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
   }
   if (k === 'scout') {
     back('scan', c?.tech ?? 0)
+    return true
+  }
+  if ((k === 'mine' || k === 'colony' || k === 'settle') && hostileOrbit(g, p.to)) {
+    back('withdraw', 0, 1, k)
+    return true
+  }
+  if (k === 'withdraw' && (p.task === 'mine' || p.task === 'colony' || p.task === 'settle')) {
+    const [name, e, m] = projects[p.task]
+    g.human.energy += e / 2
+    g.human.matter += m / 2
+    record(
+      g,
+      source +
+        ' · ' +
+        name +
+        '于 ' +
+        p.sent +
+        ' 年遭遇交火，已撤离。回收 ' +
+        e / 2 +
+        ' 能源、' +
+        m / 2 +
+        ' 物质。',
+      true,
+      'alert',
+      p.from,
+    )
     return true
   }
   if (k === 'settle') {
@@ -290,15 +336,18 @@ export function arrive(g: Game, p: Packet, c?: Civil) {
             : k === 'goods'
               ? w.traded
               : w.allies
-    if (k === 'pact' && g.stats.confirmed.some((c) => c.id === p.from)) return true
+    if (k === 'pact') {
+      const last = g.known[p.from]
+      if (g.stats.confirmed.some((c) => c.id === p.from) || (last?.tech === 0 && last.year >= p.sent))
+        return true
+      w.achievements.pact = true
+    }
     if (k !== 'failure' && !list.includes(p.from)) list.push(p.from)
     if (k === 'goods') g.human.science += 90
     if (k === 'victory' || k === 'failure') {
-      g.known[p.from] = { year: p.sent, tech: p.tech, origin: '探测', richness: g.stars[p.from].richness }
-      if (k === 'victory') {
-        g.contacts = g.contacts.filter((id) => id !== p.from)
-        delete g.delegates[p.from]
-      }
+      if ((g.known[p.from]?.year ?? 0) <= p.sent)
+        g.known[p.from] = { year: p.sent, tech: p.tech, origin: '探测', richness: g.stars[p.from].richness }
+      if (k === 'victory') retire(g, p.from)
     }
     record(
       g,

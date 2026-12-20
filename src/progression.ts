@@ -77,7 +77,7 @@ const benefits = [
   ],
   [
     '解锁隐匿侦察舰，可在不惊动对方的情况下收集光谱。',
-    '降低信号被截获的概率。',
+    '降低信号被截获的概率。每级隐匿可降低工业余热和干扰侦察的费用。',
     '加快暴露度回落，强化防线诱饵。',
   ],
   [
@@ -214,14 +214,14 @@ export function development(g: PublicGame): Track[] {
     {
       title: '危机预警',
       text: danger + '。舰队警告抵达后可制定预案。',
-      done: !!wave,
+      done: w.achievements.window || !!wave,
       needs: [],
       next: defense,
     },
     {
       title: '部署窗口',
       text: danger + '。百年潮汐抵达前 20 年可以部署。',
-      done: now,
+      done: w.achievements.window || now,
       needs: [
         reach('出现已知威胁', !!wave),
         ...(wave && !wave.from ? [reach('到达 ' + (wave.due - 20) + ' 年', now)] : []),
@@ -230,8 +230,11 @@ export function development(g: PublicGame): Track[] {
     },
     {
       title: '防御预案',
-      text: danger + '。每次危机只能部署一次。选择前可比较预计损伤和费用。',
-      done: !!wave?.plan,
+      text:
+        (w.achievements.deployed ? '已完成首次部署。' : '') +
+        danger +
+        (wave ? (wave.plan ? ' · 本次已部署。' : ' · 本次未部署。') : '。'),
+      done: w.achievements.deployed || waves.some((v) => !!v.plan),
       needs: [reach('进入部署窗口', now)],
       next: defense,
     },
@@ -332,7 +335,7 @@ export function development(g: PublicGame): Track[] {
     ]
   }
   const haveColony = w.colonies.length > 0
-  const space = targets(g, 'industry').find((id) => g.stars[id].report?.tech === 0)
+  const space = targets(g, 'industry').find((id) => !w.blockades[id] && g.stars[id].report?.tech === 0)
   const enemy = targets(g, 'contact').find((id) => g.stars[id].report?.tech && !w.allies.includes(id))
   const traded = g.contacts.find((id) => w.traded.includes(id) && !w.allies.includes(id))
   const tradeId = g.contacts.find((id) => !w.traded.includes(id))
@@ -418,7 +421,7 @@ export function development(g: PublicGame): Track[] {
       {
         title: '双向接触',
         text: '向信号源发信或赠送物资。对方回信送达后才能正式交换技术。',
-        done: received,
+        done: w.achievements.contact || received,
         needs: [],
         next: contact,
       },
@@ -434,7 +437,7 @@ export function development(g: PublicGame): Track[] {
         title: '缔结同盟',
         text:
           '向交换过技术的文明缔约。维持三个盟友三回合可达成星际联盟。现有盟友 ' + w.allies.length + ' 个。',
-        done: !!w.allies.length,
+        done: w.achievements.pact || !!w.allies.length,
         needs: [reach('与可联络文明交换技术', traded !== undefined || !!w.allies.length, trade)],
         price: price('ally'),
         ...transit('ally', pact),

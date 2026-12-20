@@ -1,6 +1,7 @@
 import { force } from './situation'
 import { Squadron } from './DeepSpace'
-import { tactics } from './engine/war'
+import { restriction, embargoStart } from './engine/conflict'
+import { tactics, warContact } from './engine/war'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Eye, ShieldCheck, Swords, Store, RadioTower } from 'lucide-react'
 import { type PublicGame } from './engine/simulation'
@@ -190,60 +191,70 @@ export function WarPanel({
               返回战线
             </button>
           )}
-          <h3>{f ? g.stars[f.id].name + '会战' : '选择人类立场'}</h3>
-          <div className="pledge">
-            {(['blue', 'neutral', 'red'] as const).map((side) => (
-              <button
-                key={side}
-                className={side}
-                aria-pressed={w.side === side}
-                onClick={() => actWar({ kind: 'pledge', side })}
-              >
-                {banners[side]}
-              </button>
-            ))}
-          </div>
-          <p>
-            {w.side === 'neutral'
-              ? '可静观战局，或派观测舰换取 36 科研。发信暴露达 50% 时，赤潮军团可能追踪到港口。'
-              : '已加入' + banners[w.side] + '。可调整舰队与战术，留意对方追击。'}
-          </p>
-          {f ? (
-            <Battle g={g} f={f} />
-          ) : (
+          {!w.fronts.length && (
             <>
-              <h4>争夺航道 · {w.start + cycle} 年转移战区</h4>
-              {w.fronts.map((t, n) => {
-                const plan = battlePlan(g, t, port, fleet)
-                return (
+              <h3>尚未收到战区情报</h3>
+              <p>观测站会捕捉附近的舰队信号。派出探测器或委托商队侦察，可查明更远的航道。战报按光程送达。</p>
+            </>
+          )}
+          {warContact(w) && (
+            <>
+              <h3>{f ? g.stars[f.id].name + '会战' : '选择人类立场'}</h3>
+              <div className="pledge">
+                {(['blue', 'neutral', 'red'] as const).map((side) => (
                   <button
-                    key={t.id}
-                    className="destination battle-dest"
-                    data-highlight={preview === t.id}
-                    onMouseEnter={() => highlight(t.id)}
-                    onMouseLeave={() => highlight(null)}
-                    onClick={() => battle(t.id)}
+                    key={side}
+                    className={side}
+                    aria-pressed={w.side === side}
+                    onClick={() => actWar({ kind: 'pledge', side })}
                   >
-                    <span>{n + 1}</span>
-                    <div>
-                      <strong>{g.stars[t.id].name}</strong>
-                      <small>
-                        {t.winner
-                          ? banners[t.winner] + '胜'
-                          : g.year >= t.clash
-                            ? '战报在途'
-                            : t.sorties.length
-                              ? t.sorties.length + ' 支已派遣'
-                              : plan.due > t.clash
-                                ? '来不及抵达'
-                                : t.clash + ' 年交战'}
-                      </small>
-                    </div>
-                    <Force f={t} />
-                    <ChevronRight />
+                    {banners[side]}
                   </button>
-                )
-              })}
+                ))}
+              </div>
+              <p>
+                {w.side === 'neutral'
+                  ? '可静观战局，或派观测舰换取 36 科研。发信暴露达 50% 时，赤潮军团可能追踪到港口。'
+                  : '已加入' + banners[w.side] + '。可调整舰队与战术，留意对方追击。'}
+              </p>
+              {f ? (
+                <Battle g={g} f={f} />
+              ) : (
+                <>
+                  {!!w.fronts.length && <h4>已知航道 · {w.start + cycle} 年转移战区</h4>}
+                  {w.fronts.map((t, n) => {
+                    const plan = battlePlan(g, t, port, fleet)
+                    return (
+                      <button
+                        key={t.id}
+                        className="destination battle-dest"
+                        data-highlight={preview === t.id}
+                        onMouseEnter={() => highlight(t.id)}
+                        onMouseLeave={() => highlight(null)}
+                        onClick={() => battle(t.id)}
+                      >
+                        <span>{n + 1}</span>
+                        <div>
+                          <strong>{g.stars[t.id].name}</strong>
+                          <small>
+                            {t.winner
+                              ? banners[t.winner] + '胜'
+                              : g.year >= t.clash
+                                ? '战报在途'
+                                : t.sorties.length
+                                  ? t.sorties.length + ' 支已派遣'
+                                  : plan.due > t.clash
+                                    ? '来不及抵达'
+                                    : t.clash + ' 年交战'}
+                          </small>
+                        </div>
+                        <Force f={t} />
+                        <ChevronRight />
+                      </button>
+                    )
+                  })}
+                </>
+              )}
             </>
           )}
           {w.bulletins.length > 0 && (
@@ -274,7 +285,12 @@ function Battle({ g, f }: Props & { f: Front }) {
         <Force f={f} />
       </div>
       <p>
-        {f.clash} 年交战　·　{f.news} 年战报送达{portName(g, f.relay)}
+        {f.detected} 年截获　·　{f.clash} 年交战　·　{f.news} 年战报送达{portName(g, f.relay)}
+      </p>
+      <p>
+        {restriction(g.world, f.id) ??
+          (f.winner ? '战区航道已开放。' : '预计 ' + embargoStart(f) + ' 年起停产封港。')}
+        {!f.winner && ' 增援获胜可在收到战报时提前解封。'}
       </p>
       {f.result ? (
         <div className="intel-strip">{f.result}</div>
@@ -314,13 +330,15 @@ export function WarOverlay({ g }: Props) {
   const plan = f && battlePlan(g, f, port, fleet)
   return (
     <>
-      <div className="war-score">
-        <span>星环联约</span>
-        <b>
-          {w.score.blue} ∶ {w.score.red}
-        </b>
-        <span>赤潮军团</span>
-      </div>
+      {warContact(w) && (
+        <div className="war-score">
+          <span>星环联约</span>
+          <b>
+            {w.score.blue} ∶ {w.score.red}
+          </b>
+          <span>赤潮军团</span>
+        </div>
+      )}
       {f && plan && !f.winner && g.year < f.clash ? (
         <div className="launch-bar">
           <div>
@@ -349,7 +367,12 @@ export function WarOverlay({ g }: Props) {
         <div className="war-tip">
           {trading
             ? market(g).trader + ' · 物资与情报'
-            : (f?.result ?? (f ? '战报将于 ' + f.news + ' 年送达' : '选择编号查看战线 · ' + banners[w.side]))}
+            : (f?.result ??
+              (f
+                ? '战报将于 ' + f.news + ' 年送达'
+                : w.fronts.length
+                  ? '选择编号查看战线 · ' + banners[w.side]
+                  : '等待深空信号 · 可先测绘星系'))}
         </div>
       )}
     </>

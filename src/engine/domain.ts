@@ -1,9 +1,10 @@
+import { restriction } from './conflict'
 import { copyGame } from './copy'
 import type { Game, PublicGame, Packet } from './simulation'
 import { distance, transit, random } from './galaxy'
 import { record, send } from './campaign'
 import { baseFor, portBlock, type Port } from './ports'
-import { bond } from './life'
+import { retire, bond } from './life'
 
 export const biomes = ['熔岩', '岩质', '冰封', '气态'] as const
 export const districts = {
@@ -73,7 +74,7 @@ export function income(w: View['world']) {
   const out = { energy: 0, matter: 0, science: 0 }
   for (const s of w.domain.sites)
     if (s.ready && (!w.nomad || s.id)) {
-      const v = s.yield
+      const v = w.blockades[s.id] ? Math.floor(s.yield / 2) : s.yield
       if (s.kind === 'grid') out.energy += v
       if (s.kind === 'yard') out.matter += v
       if (s.kind === 'lab') out.science += v
@@ -107,6 +108,7 @@ export function domainBlock(g: View, o: Order2) {
       o.orbit >= orbits(o.id)
     )
       return '请选择己方行星'
+    if (w.blockades[o.id]) return restriction(w, o.id)
     if (d.sites.some((s) => s.id === o.id && s.orbit === o.orbit)) return '该行星已有项目'
     if (o.orbit > 1 && !w.levels[5]) return '需文明工程 1 级'
     if (o.district === 'dome' && d.sites.filter((s) => s.kind === 'dome' && (!w.nomad || s.id)).length >= 3)
@@ -207,9 +209,15 @@ export function receiveEnvoy(g: Game, p: Packet, c?: Game['aliens'][number]) {
   if (p.kind === 'dispatch') {
     const d = g.world.domain
     d.awaiting = d.awaiting.filter((i) => i !== p.from)
-    if (!p.verdict) return
+    if (
+      !p.verdict ||
+      g.stats.confirmed.some((c) => c.id === p.from) ||
+      (g.known[p.from]?.tech === 0 && g.known[p.from]!.year >= p.sent)
+    )
+      return
     d.dispatches[p.from] = p.verdict
     if (p.signature && !g.stats.confirmed.some((c) => c.id === p.from)) {
+      g.world.achievements.contact = true
       if (!g.contacts.includes(p.from)) g.contacts.push(p.from)
       g.delegates[p.from] = { trait: p.signature, sent: p.sent }
     }
@@ -217,6 +225,7 @@ export function receiveEnvoy(g: Game, p: Packet, c?: Game['aliens'][number]) {
     const old = g.known[p.from]
     if (p.scheme === 'verify' && (!old || old.year <= p.sent))
       g.known[p.from] = { ...old, year: p.sent, tech: p.tech, origin: '核验' }
+    if (p.scheme === 'verify' && !p.tech && (!old || old.year <= p.sent)) retire(g, p.from)
     record(
       g,
       g.stars[p.from].name + ' · ' + p.verdict.text,
@@ -284,7 +293,8 @@ export function receiveEnvoy(g: Game, p: Packet, c?: Game['aliens'][number]) {
 }
 export function settleSites(g: Game) {
   for (const s of g.world.domain.sites)
-    if (!s.ready && s.due <= g.year) {
+    if (!s.ready && g.world.blockades[s.id]) s.due++
+    else if (!s.ready && s.due <= g.year) {
       s.ready = true
       record(
         g,
