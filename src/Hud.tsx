@@ -2,7 +2,8 @@ import { IntelGame, Ark, ArkLink, Tide } from './DeepSpace'
 import { PortPicker, portName } from './PortPicker'
 import { baseFor } from './engine/ports'
 import { WarPanel, WarOverlay } from './WarPanel'
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { TreeBoard, TreeInspector, useTree } from './DevelopmentTree'
 import {
   MessagesSquare,
   Check,
@@ -30,7 +31,6 @@ import {
   Sun,
   Telescope,
   Users,
-  UsersRound,
   ShieldCheck,
   Gem,
   VolumeX,
@@ -39,7 +39,7 @@ import {
 } from 'lucide-react'
 import { useGame, type Panel } from './store'
 import { costs, orders, production, type Order, type PublicGame } from './engine/simulation'
-import { branches, fragments, projects, researchCost, type Project } from './engine/campaign'
+import { fragments, projects, type Project } from './engine/campaign'
 import { distance, spectra, transit } from './engine/galaxy'
 import { ColonyDesk } from './ColonyDesk'
 import { colonyName, facilities, type Facility } from './engine/colony'
@@ -215,7 +215,7 @@ function Readout({ game: g }: { game: PublicGame }) {
   )
 }
 function Sidebar({ game: g }: { game: PublicGame }) {
-  const { panel, dock, tab, selected, select, research, open } = useGame()
+  const { panel, dock, tab, selected, select, open } = useGame()
   if (!panel) return null
   const h = g.human,
     w = g.world
@@ -318,28 +318,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
             <p>
               航速 {g.speed.toFixed(2)}c　·　科研储备 {h.science}
             </p>
-            {w.full ? (
-              branches.map((b, i) => {
-                const n = w.levels[i],
-                  cost = researchCost(h.tech, n)
-                return (
-                  <button
-                    className="act tech"
-                    key={i}
-                    disabled={n >= 3 || h.energy < 20 || h.science < cost}
-                    onClick={() => research(i)}
-                  >
-                    <span>
-                      {b[0]}　{n}/3 {n < 3 && <Cost values={[20, 0, cost]} />}
-                    </span>
-                    <strong>{n < 3 ? '研究 ' + b[n + 1] : '已掌握 ' + b[3]}</strong>
-                    <small>{b[4]}</small>
-                  </button>
-                )
-              })
-            ) : (
-              <Action id="research" />
-            )}
+            <Action id="research" />
           </>
         )}
         {panel === 'fleet' && (
@@ -477,47 +456,6 @@ function Status({ g }: { g: PublicGame }) {
     </div>
   )
 }
-const menu = [
-  ['civil', Landmark, '文明', '建设与静默'],
-  ['research', Atom, '科研', '研究新技术'],
-  ['fleet', Rocket, '舰队', '探测与远征'],
-  ['diplo', Handshake, '外交', '通信与结盟'],
-  ['intel', ScanLine, '情报', '解码与报告'],
-  ['star', Orbit, '星系', '查看选中星系'],
-  ['relic', Gem, '遗迹', '复原与升级'],
-  ['defense', ShieldCheck, '防线', '应对危机'],
-  ['council', UsersRound, '顾问', '人物与意见'],
-  ['log', History, '日志', '查看历史'],
-] as const
-function Menu({ g }: { g: PublicGame }) {
-  const { tab, open } = useGame()
-  return (
-    <section className="scroll directory">
-      <h4>管理文明</h4>
-      {menu.map(([key, Icon, title, desc], i) => {
-        if (key === 'diplo' && !g.world.full) return null
-        const go = () => {
-          if (key === 'relic' || key === 'defense' || key === 'council' || key === 'log') open(key)
-          else tab(key)
-        }
-        return (
-          <Fragment key={key}>
-            {i === 4 && <h4>探索与防御</h4>}
-            {i === 8 && <h4>咨询与回顾</h4>}
-            <button aria-label={title} onClick={go}>
-              <Icon />
-              <span>
-                {title}
-                <small>{desc}</small>
-              </span>
-            </button>
-          </Fragment>
-        )
-      })}
-    </section>
-  )
-}
-
 function Notices({ g }: { g: PublicGame }) {
   const { open, battle, panel, trading } = useGame()
   const raid = g.war.raids.filter((r) => !r.guarded).sort((a, b) => a.due - b.due)[0]
@@ -741,8 +679,10 @@ export function Hud({ game: g }: { game: PublicGame }) {
   const pending = g.decisions.current !== null || !!threat(g) || g.war.raids.some((r) => !r.guarded)
   const [auto, setAuto] = useState(false)
   const deck = useAdvice(g, goal)
+  const lab = panel === 'research' && g.world.full
+  const tree = useTree(g, panel === 'all' || lab, lab)
   const displaying =
-    !!panel && (panel === 'bridge' || deck.short) && !auto && !modal && !g.ending && deck.visible
+    !!panel && !tree && (panel === 'bridge' || deck.short) && !auto && !modal && !g.ending && deck.visible
   const planning = panel === 'plot' && !displaying
   const war = panel === 'war' && !displaying
   const ids = war ? g.war.fronts.map((f) => f.id) : planning ? targets(g, sector, port) : []
@@ -786,17 +726,20 @@ export function Hud({ game: g }: { game: PublicGame }) {
       <Status g={g} />
       <div
         className={
-          displaying
-            ? 'middle with-advice'
-            : war
-              ? 'middle planning war-room'
-              : planning
-                ? 'middle planning'
-                : 'middle'
+          tree
+            ? 'middle tree-room'
+            : displaying
+              ? 'middle with-advice'
+              : war
+                ? 'middle planning war-room'
+                : planning
+                  ? 'middle planning'
+                  : 'middle'
         }
       >
         <section className="viewport">
           <Chart
+            hidden={!!tree}
             game={g}
             selected={selected}
             quality={quality}
@@ -860,12 +803,20 @@ export function Hud({ game: g }: { game: PublicGame }) {
             }
             system={() => open('system')}
           />
-          {panel !== 'bridge' && !displaying && !modal && message && !storageError && !g.ending && (
+          {!tree && panel !== 'bridge' && !displaying && !modal && message && !storageError && !g.ending && (
             <div role="status" className="hud-feedback" key={message}>
               {message}
             </div>
           )}
-          {war ? (
+          {tree ? (
+            <TreeBoard
+              tree={tree}
+              back={() => {
+                deck.hide()
+                tab('bridge')
+              }}
+            />
+          ) : war ? (
             <WarOverlay g={g} />
           ) : planning ? (
             <>
@@ -950,8 +901,8 @@ export function Hud({ game: g }: { game: PublicGame }) {
                 />
               ) : panel === 'war' ? (
                 <WarPanel g={g} highlight={highlight} preview={preview} />
-              ) : panel === 'all' ? (
-                <Menu g={g} />
+              ) : tree ? (
+                <TreeInspector tree={tree} />
               ) : (
                 <Sidebar game={g} />
               )}

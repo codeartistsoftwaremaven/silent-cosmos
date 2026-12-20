@@ -1,3 +1,4 @@
+import { drawHull, hullOf, hulls } from './renderer/Ships'
 import { interceptRisk } from './engine/war'
 import { PortPicker, portName } from './PortPicker'
 import type { Port } from './engine/ports'
@@ -28,7 +29,29 @@ import {
   surveyInFlight,
   type Mission,
   type Sector,
+  type Route,
 } from './navigation'
+
+function ShipBadge({ route }: { route: Route }) {
+  const type = hullOf(route)
+  if (!type) return <Radio />
+  return (
+    <canvas
+      role="img"
+      aria-label={hulls[type][0]}
+      width={144}
+      height={88}
+      style={{ width: 63, height: 38 }}
+      ref={(el) => {
+        const ctx = el?.getContext('2d')
+        if (!ctx) return
+        ctx.setTransform(2, 0, 0, 2, 86, 44)
+        ctx.clearRect(-43, -22, 72, 44)
+        drawHull(ctx, type, 46, hulls[type][1], 0)
+      }}
+    />
+  )
+}
 
 const modes = { survey: '测绘', industry: '开发', colonies: '殖民地', contact: '联络', flight: '在途' }
 const prompts = {
@@ -198,7 +221,7 @@ export function PlanPanel({
                   .map((r, i) => (
                     <div className="route-progress" key={i}>
                       <strong>
-                        <Rocket />
+                        <ShipBadge route={r} />
                         {routeName(r)}
                         <em>还需 {r.due - g.year} 年</em>
                       </strong>

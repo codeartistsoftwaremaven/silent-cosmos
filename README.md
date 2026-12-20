@@ -1,4 +1,4 @@
-# 寂静星海 · Silent Cosmos 2.5.0
+# 寂静星海 · Silent Cosmos 2.6.0
 
 单人、简体中文的回合制科幻策略游戏。太阳系在 2400 年收到来自 50 光年外的脉冲。玩家看到的永远是有限光速带来的过去。
 
@@ -11,6 +11,22 @@
 下载发行页的 `Silent-Cosmos-*.zip` 并解压。安装 Python 3 后，在 Windows 双击 `start-local.cmd`，或在解压目录运行 `python serve.py`。打开 [本机游戏入口](http://127.0.0.1:4186/)。服务仅监听本机，并且只提供 dist 目录。
 
 开发时使用 Node 22 和 npm。首次运行 `npm ci`，之后执行 `npm run dev`。生产构建用 `npm run build`，也可将 dist 复制到任意静态站点目录。
+
+## 2.6 文明与星舰
+
+按 **T** 或点「全部操作」，在中央大屏打开文明发展树。点左侧分支名称直达原面板，点右边的节点查看目标、费用和还缺的条件。试试「文明 → 星际殖民」。缺技术就点「查看太空城」，缺星系报告就去测绘。收到殖民回执后，新港口才会点亮。
+
+按 **3** 进入完整战役的科技树。六条路线各有三级，点后面的技术可以提前看效果。确认研究时才扣资源。按 **Esc** 返回上一级，按 **C** 回指挥台。
+
+![文明发展树](docs/screenshots/tree.jpg)
+
+| 科技树 | 在途采矿船 |
+| --- | --- |
+| ![六条科研路线](docs/screenshots/tech.jpg) | ![采矿船抵近参宿七](docs/screenshots/mining-ship.jpg) |
+
+派遣后，船从所选港口附近出现。采矿船有金色货舱和采掘臂，战列舰有红色装甲标识、侧舷炮和双联主炮。点击星图上的船，查看航线、抵达时间和回传进度。收到回执前，星图上的脉冲代表正在传回的数据。
+
+![战列舰远征天苑四](docs/screenshots/battleship.jpg)
 
 ## 2.5 宇宙编年史
 
@@ -84,7 +100,7 @@
 
 ## 验收
 
-执行 `npm run check`、`npm test`、`npm run build`。服务启动后依次执行 `npm run test:browser`、`node tests/map.mjs`、`node tests/war.mjs`、`node tests/lighthouse.mjs`。默认测试地址为上述入口，可用 GAME_URL 覆盖。Windows 默认使用本机 Edge，其他平台需 Playwright Chromium。截图输出到 test-results。
+执行 `npm run check`、`npm test`、`npm run build`。服务启动后依次执行 `npm run test:browser`、`node tests/map.mjs`、`node tests/war.mjs`、`node tests/lighthouse.mjs`、`node tests/era.mjs`、`node tests/tree.mjs`、`node tests/ships.mjs`。默认测试地址为上述入口，可用 GAME_URL 覆盖。Windows 默认使用本机 Edge，其他平台需 Playwright Chromium。截图输出到 test-results。
 
 阅读 [设计文档](docs/GAME_DESIGN.md)、[架构说明](docs/ARCHITECTURE.md)、[开发记录](docs/CHANGELOG.md)、[美术记录](docs/ART.md) 和 [验收说明](docs/QA.md)。第三方依赖声明见 public/THIRD_PARTY.txt。
 

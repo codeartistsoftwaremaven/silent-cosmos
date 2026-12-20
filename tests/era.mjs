@@ -106,7 +106,11 @@ try {
   await click(/暂时忽略/)
   await pass(25)
   await press('3')
-  for (let i = 0; i < 3; i++) await p.locator('.tech').filter({ hasText: '文明工程' }).click()
+  await click('文明工程')
+  for (let i = 0; i < 3; i++) {
+    const btn = p.locator('.tree-confirm')
+    if ((await btn.innerText()).startsWith('研究')) await btn.click()
+  }
   await press('4')
   await p.locator('.act').filter({ hasText: '文明方舟' }).click()
   await press('2')

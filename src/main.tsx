@@ -41,6 +41,7 @@ import './frontier.css'
 import './desk.css'
 import './expedition.css'
 import './era.css'
+import './tree.css'
 
 const freshSeed = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
 function Tools() {
@@ -121,7 +122,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 2.5.0 <span /> 宇宙编年史
+        版本 2.6.0 <span /> 文明与星舰
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -376,6 +377,11 @@ function Guide() {
         M，点击星图编号，或从太阳系拖到恒星预览航线。确认派遣才消耗资源。按 Esc 返回列表，按 C
         回到指挥台。准备好后点「推进 10 年」。按 1 至 6 切换面板，按 H 回到母星。星图可双指缩放。
       </p>
+      <h4>文明发展树</h4>
+      <p>
+        按 T 或点「全部操作」。点左侧分支名进入操作，点右侧节点查看进度和条件。完整战役按 3
+        展开六条科研路线。查看技术不会扣费，只有按下研究按钮才会消耗资源。
+      </p>
       <h4>测绘与开发</h4>
       <p>
         探测器抵达后还要等待数据传回。首次测绘距太阳系至少 24 或 48 光年的恒星分别多得 12 或 25 科研。收到第
@@ -525,7 +531,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 2.5.0　·　宇宙编年史
+              版本 2.6.0　·　文明与星舰
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />
@@ -595,11 +601,14 @@ function App() {
       if (e.key === 'Escape') {
         if (s.quick) s.pick(null)
         else if (s.modal) close()
+        else if (s.panel === 'research') s.tab(s.dock)
+        else if (s.panel === 'all') s.tab('bridge')
         else if (s.panel === 'war') s.front === null ? s.tab('bridge') : s.battle()
         else if (s.panel === 'plot') s.waypoint === null ? s.tab('bridge') : s.plot(s.sector)
         else if (s.game && !s.game.ending) s.open('pause')
       }
       if (s.game && !s.modal && !s.game.ending && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.code === 'KeyT') s.tab('all')
         if (e.code === 'KeyR') s.open('relic')
         if (e.code === 'KeyD') s.open('defense')
         if (e.code === 'KeyC') s.tab('bridge')
@@ -612,7 +621,7 @@ function App() {
       if (
         e.code === 'Space' &&
         e.target instanceof HTMLButtonElement &&
-        e.target.closest('.advice-screen,.planning,.speed-menu')
+        e.target.closest('.advice-screen,.planning,.speed-menu,.tree-board,.tree-inspector,.tree-heading')
       )
         return
       if (e.code === 'Space' && s.game && !s.modal && !e.repeat && !(e.target instanceof HTMLInputElement)) {

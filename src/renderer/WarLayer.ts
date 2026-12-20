@@ -1,17 +1,8 @@
 import type { PublicGame } from '../engine/simulation'
 import type { Point } from '../engine/galaxy'
 
+import { drawHull, type Hull } from './Ships'
 const palette = { blue: '#56dcff', red: '#ff705b', neutral: '#fcdb8b' }
-function vessel(c: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
-  c.beginPath()
-  c.moveTo(x + size, y)
-  c.lineTo(x - size, y - size * 0.66)
-  c.lineTo(x - size * 0.47, y)
-  c.lineTo(x - size, y + size * 0.66)
-  c.closePath()
-  c.fillStyle = color
-  c.fill()
-}
 export function drawWar(
   c: CanvasRenderingContext2D,
   g: PublicGame,
@@ -24,7 +15,7 @@ export function drawWar(
   c.save()
   const t = time / 1000,
     compact = width < 570
-  const lane = (from: number, to: number, sent: number, due: number, color: string) => {
+  const lane = (from: number, to: number, sent: number, due: number, color: string, type: Hull) => {
     const a = pts[from],
       b = pts[to]
     const p = Math.min(1, (g.year - sent) / (due - sent))
@@ -40,14 +31,28 @@ export function drawWar(
     c.moveTo(0, 0)
     c.lineTo(d, 0)
     c.stroke()
-    c.shadowBlur = 10
-    c.shadowColor = color
-    vessel(c, Math.max(0, p * d), 0, 8, color)
+    c.setLineDash([])
+    const x = Math.max(0, p * d)
+    const size = Math.min(compact ? 29 : 40, Math.max(21, d * 0.32))
+    c.translate(
+      d >= size + 24 ? Math.min(d - size / 2 - 12, Math.max(size / 2 + 12, x)) : x,
+      d >= size + 24 ? 0 : -23,
+    )
+    drawHull(c, type, size, color, time)
     c.restore()
   }
   for (const f of g.war.fronts) {
     if (focus > 0 && detail && focus !== f.id) continue
-    for (const s of f.sorties) if (g.year < s.due) lane(s.from, f.id, s.sent, s.due, palette[s.side])
+    for (const s of f.sorties)
+      if (g.year < s.due)
+        lane(
+          s.from,
+          f.id,
+          s.sent,
+          s.due,
+          palette[s.side],
+          s.side === 'neutral' ? 'probe' : s.fleet?.heavy === 0 ? 'light' : 'attack',
+        )
     const { x, y } = pts[f.id]
     c.save()
     c.translate(x, y)
@@ -64,7 +69,7 @@ export function drawWar(
       const color = palette[side]
       c.save()
       if (side === 'red') c.rotate(Math.PI)
-      c.shadowBlur = 8
+      c.shadowBlur = 4
       c.shadowColor = color
       c.beginPath()
       c.lineWidth = 2
@@ -80,7 +85,11 @@ export function drawWar(
             dy = (i % 2 ? 1 : -1) * row * 10
           c.fillStyle = color + '55'
           c.fillRect(dx - 21, dy - 0.65, 18, 1.3)
-          vessel(c, dx, dy, row ? 5 : 7, color)
+          c.save()
+          c.translate(dx, dy)
+          c.shadowBlur = 0
+          drawHull(c, row ? 'light' : 'attack', row ? 14 : 21, color, time)
+          c.restore()
         }
         c.globalAlpha = Math.sin(phase * Math.PI)
         c.fillStyle = color
@@ -99,6 +108,6 @@ export function drawWar(
     }
     c.restore()
   }
-  for (const r of g.war.raids) lane(r.from, r.to, r.sent, r.due, r.guarded ? '#8affcf' : '#ff6152')
+  for (const r of g.war.raids) lane(r.from, r.to, r.sent, r.due, r.guarded ? '#8affcf' : '#ff6152', 'attack')
   c.restore()
 }

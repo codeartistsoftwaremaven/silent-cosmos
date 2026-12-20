@@ -107,9 +107,14 @@ try {
     await action(/解析脉冲/)
     await panel('科研')
     for (const tech of ['基础物理', '文明工程']) {
-      const text = await p.locator('.tech').filter({ hasText: tech }).first().innerText()
-      if (/[01]\s*\/3/.test(text)) await action(new RegExp(tech))
+      const branch = btn(tech)
+      if (/[01]\s*\/3/.test(await branch.innerText())) {
+        await branch.click()
+        const confirm = p.locator('.tree-confirm')
+        if (await confirm.isEnabled()) await confirm.click()
+      }
     }
+    await p.keyboard.press('c')
     await p.keyboard.press('Space')
   }
   assert(ignition)

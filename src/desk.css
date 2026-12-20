@@ -17,8 +17,7 @@
   overscroll-behavior: contain;
 }
 .dock-tabs,
-.time-controls,
-.directory {
+.time-controls {
   display: grid;
 }
 .dock-tabs {
@@ -151,34 +150,6 @@
 }
 .report em {
   font-family: Consolas, monospace;
-}
-.directory {
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
-  align-content: start;
-}
-.directory h4 {
-  grid-column: 1/-1;
-  margin: 12px 0 0;
-}
-.directory h4:first-child {
-  margin-top: 0;
-}
-.directory button {
-  justify-content: flex-start;
-  text-align: left;
-  padding: 10px;
-  gap: 12px;
-  font-size: 15px;
-}
-.directory button svg {
-  width: 22px;
-  height: 22px;
-  color: var(--ice);
-}
-.directory small {
-  display: block;
-  font-size: 12px;
 }
 .desk-clock {
   flex: none;

@@ -1,5 +1,6 @@
 import { drawWar } from './WarLayer'
-import { returning as inbound } from '../navigation'
+import { returning as inbound, routeName } from '../navigation'
+import { chartPosition, drawHull, drawPulse, hullOf, hulls, type Hull } from './Ships'
 import { baseFor } from '../engine/ports'
 import { useEffect, useRef } from 'react'
 import { Crosshair, Minus, Plus, Scan, LocateFixed } from 'lucide-react'
@@ -8,6 +9,7 @@ import { eligible } from '../engine/relics'
 import type { PublicGame } from '../engine/simulation'
 
 type Props = {
+  hidden?: boolean
   planning?: {
     base: number
     war: boolean
@@ -188,9 +190,10 @@ export default function Chart(props: Props) {
       }
     }
     let sketch = false
-    let ships: { p: Point; id: number }[] = []
+    let ships: { p: Point; id: number; r: number; label: string }[] = []
     let markers: { p: Point; id: number }[] = []
-    const shipAt = (p: Point) => ships.find((s) => distance(s.p, p) < 12)
+    const shipAt = (p: Point) =>
+      ships.filter((s) => distance(s.p, p) < s.r).sort((a, b) => distance(a.p, p) - distance(b.p, p))[0]
     let pinch = 0,
       pinching = false
     let labels: { x: number; y: number; w: number; id: number }[] = []
@@ -258,7 +261,7 @@ export default function Chart(props: Props) {
         if (s?.id) latest.current.onPick(s.id)
       } else if (!moved && drag) {
         const ship = shipAt(point(ev))
-        if (ship && !s) latest.current.track(ship.id)
+        if (ship && (!s || distance(project(s), point(ev)) > 15)) latest.current.track(ship.id)
         else latest.current.onPick(s?.id ?? null)
       }
       sketch = false
@@ -307,7 +310,7 @@ export default function Chart(props: Props) {
     resize.observe(el)
     const draw = (time: number) => {
       frame = requestAnimationFrame(draw)
-      if (!w || !h || time - last < [32, 22, 15][quality]) return
+      if (latest.current.hidden || !w || !h || time - last < [32, 22, 15][quality]) return
       const k = 1 - Math.exp(-(time - last) / 85)
       last = time
       const { game, selected: activeId, layer, planning } = latest.current
@@ -395,65 +398,97 @@ export default function Chart(props: Props) {
           ctx.restore()
         }
       }
+      const markersOnRoute: {
+        at: Point
+        type: Hull | undefined
+        size: number
+        col: string
+        angle: number
+      }[] = []
       for (const route of game.routes) {
         const p = pts[route.to],
-          probe = !['signal', 'trade', 'ally', 'scan', 'receipt', 'contract', 'courier'].includes(route.kind)
-        const returning = inbound(route),
-          source = pts[route.from]
+          source = pts[route.from],
+          type = hullOf(route)
+        const returning = inbound(route)
         const t = (game.year - route.sent) / (route.due - route.sent)
         const start = returning ? p : source,
           dest = returning ? source : p
-        const col = returning
-          ? '#91ebba'
-          : route.kind === 'attack'
-            ? '#ff8478'
-            : probe
-              ? '#87edff'
-              : '#ffd391'
+        const col = type ? hulls[type][1] : returning ? '#91ebba' : '#ffd391'
+        const exact = { x: start.x + t * (dest.x - start.x), y: start.y + t * (dest.y - start.y) }
+        const leg = distance(start, dest)
+        const selectedFlight = planning?.tracking && planning.target === route.to
+        const size = type
+          ? Math.min(w < 550 ? 36 : selectedFlight ? 57 : 49, Math.max(w < 550 ? 24 : 29, leg * 0.32))
+          : 19
+        let at = exact
+        if (type) {
+          let slot = 0
+          do {
+            at = chartPosition(start, dest, t, size, slot++)
+          } while (
+            slot <= markersOnRoute.length * 2 + 1 &&
+            markersOnRoute.some((m) => distance(m.at, at) < (size + m.size) * 0.4)
+          )
+        }
+        const angle = Math.atan2(dest.y - start.y, dest.x - start.x)
+        ctx.save()
         ctx.beginPath()
         ctx.moveTo(start.x, start.y)
         ctx.lineTo(dest.x, dest.y)
         ctx.strokeStyle = col + 'a5'
         ctx.lineDashOffset = -(time / 55) % 10
         ctx.stroke()
-        ctx.lineDashOffset = 0
-        ctx.save()
         ctx.setLineDash([])
         ctx.beginPath()
         ctx.moveTo(start.x, start.y)
-        ctx.lineTo(start.x + t * (dest.x - start.x), start.y + t * (dest.y - start.y))
+        ctx.lineTo(exact.x, exact.y)
         ctx.strokeStyle = col
         ctx.lineWidth = 1.6
         ctx.stroke()
-        if (t > 0)
+        if (type || t > 0) {
+          if (type && distance(at, exact) > size * 0.45) {
+            // A thin leader connects a displaced icon to its accurate position.
+            ctx.lineWidth = 0.9
+            ctx.strokeStyle = col + 'a0'
+            ctx.beginPath()
+            ctx.moveTo(exact.x, exact.y)
+            ctx.lineTo(at.x, at.y)
+            ctx.stroke()
+            if (t > 0) circle(ctx, exact.x, exact.y, 2, col, col)
+          }
           ships.push({
-            p: { x: start.x + t * (dest.x - start.x), y: start.y + t * (dest.y - start.y) },
+            p: at,
             id: route.to,
+            r: Math.max(13, size * 0.51),
+            label:
+              routeName(route) +
+              ' · ' +
+              game.stars[route.to].name +
+              '  ' +
+              route.due +
+              ' 年' +
+              (returning ? '回传' : '抵达'),
           })
-        if (t > 0) {
-          ctx.translate(start.x + t * (dest.x - start.x), start.y + t * (dest.y - start.y))
-          ctx.rotate(Math.atan2(dest.y - start.y, dest.x - start.x))
-          ctx.fillStyle = col
-          ctx.beginPath()
-          ctx.moveTo(9, 0)
-          ctx.lineTo(-5, 5)
-          ctx.lineTo(-2, 0)
-          ctx.lineTo(-5, -5)
-          ctx.closePath()
-          ctx.fill()
+          markersOnRoute.push({ at, type, size, col, angle })
         }
-        ctx.restore()
-        if (!probe) {
-          if (game.year > route.sent)
-            circle(ctx, start.x, start.y, (game.year - route.sent) * scale, col + '5c')
+        if (!type) {
+          if (t > 0) circle(ctx, start.x, start.y, (game.year - route.sent) * scale, col + '5c')
           const phase = (time % 2300) / 2300
           ctx.globalAlpha = 1 - phase
           circle(ctx, start.x, start.y, 15 + phase * 48, col)
-          ctx.globalAlpha = 1
         }
-        circle(ctx, start.x + t * (dest.x - start.x), start.y + t * (dest.y - start.y), 3, col, 'white')
+        ctx.restore()
       }
       ctx.setLineDash([])
+      for (const { at, type, size, col, angle } of markersOnRoute) {
+        if (at.x < -size * 2 || at.x > w + size * 2 || at.y < -size * 2 || at.y > h + size * 2) continue
+        ctx.save()
+        ctx.translate(at.x, at.y)
+        ctx.rotate(angle)
+        if (type) drawHull(ctx, type, size, col, time)
+        else drawPulse(ctx, col)
+        ctx.restore()
+      }
       if (planning?.war || layer === '军事') drawWar(ctx, game, pts, time, w, !!planning?.war, selected)
       labels = []
       const candidates = [...game.stars].sort(
@@ -562,6 +597,14 @@ export default function Chart(props: Props) {
         }
         if (labels.some((b) => l.x < b.x + b.w + 9 && l.x + l.w > b.x - 9 && Math.abs(l.y - b.y) < 19))
           continue
+        if (
+          ships.some(
+            ({ p, r }) => p.x + r > l.x && p.x - r < l.x + width && Math.abs(p.y - l.y + 5) < r * 0.85 + 7,
+          )
+        ) {
+          if (!chosen && !owned && s.id) continue
+          l.y = y - 26
+        }
         labels.push({ ...l, id: s.id })
         ctx.fillStyle = battle
           ? '#fff5cf'
@@ -621,18 +664,28 @@ export default function Chart(props: Props) {
           ctx.restore()
         }
       }
-      if (hover && mouse && !planning?.preview && !(latest.current.quick && hover.id === selected)) {
-        const d = distance(hover, game.stars[base])
+      const hit = mouse && !drag ? shipAt(mouse) : undefined
+      if (
+        (hover || hit) &&
+        mouse &&
+        !planning?.preview &&
+        !(latest.current.quick && hover?.id === selected)
+      ) {
+        const d = hover ? distance(hover, game.stars[base]) : 0
         const label =
-          hover.name +
-          '  ·  ' +
-          d.toFixed(1) +
-          ' 光年' +
-          (game.world.colonies.includes(hover.id)
-            ? ' · ' + (game.world.settlements[hover.id]?.name ?? '人类殖民地')
-            : d && w > 550
-              ? '   /   探测器 ' + transit(d, game.speed) + ' 年抵达'
-              : '')
+          hit && (!hover || distance(pts[hover.id], mouse) > 15)
+            ? hit.label
+            : !hover
+              ? ''
+              : hover.name +
+                '  ·  ' +
+                d.toFixed(1) +
+                ' 光年' +
+                (game.world.colonies.includes(hover.id)
+                  ? ' · ' + (game.world.settlements[hover.id]?.name ?? '人类殖民地')
+                  : d && w > 550
+                    ? '   /   探测器 ' + transit(d, game.speed) + ' 年抵达'
+                    : '')
         ctx.font = '13px "Microsoft YaHei", sans-serif'
         const width = ctx.measureText(label).width + 26
         const x = Math.min(w - width - 4, mouse.x + 18),
@@ -673,7 +726,7 @@ export default function Chart(props: Props) {
     }
   }, [seed, quality])
   return (
-    <div className="chart">
+    <div className="chart" inert={props.hidden} aria-hidden={props.hidden}>
       <canvas aria-label="星图" ref={canvas} />
       {props.planning && (
         <div className="map-pins">
