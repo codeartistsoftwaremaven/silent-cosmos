@@ -105,6 +105,23 @@ export function SurveyGoal({ g }: { g: PublicGame }) {
     </div>
   )
 }
+export function MapTabs({ g }: { g: PublicGame }) {
+  const { sector, plot, panel, overview } = useGame()
+  return (
+    <div className="mission-filters">
+      <button aria-pressed={panel === 'overview'} onClick={() => overview()}>
+        态势
+      </button>
+      {(Object.keys(modes) as Sector[]).map((k) =>
+        (k === 'industry' || k === 'colonies') && !g.world.full ? null : (
+          <button key={k} aria-pressed={panel === 'plot' && sector === k} onClick={() => plot(k)}>
+            {modes[k]}
+          </button>
+        ),
+      )}
+    </div>
+  )
+}
 export function PlanPanel({
   g,
   ids,
@@ -125,15 +142,7 @@ export function PlanPanel({
     <section className="scroll plot-panel" key={sector + '-' + id}>
       {id === null ? (
         <>
-          <div className="mission-filters">
-            {(Object.keys(modes) as Sector[]).map((k) =>
-              (k === 'industry' || k === 'colonies') && !g.world.full ? null : (
-                <button key={k} aria-pressed={sector === k} onClick={() => plot(k)}>
-                  {modes[k]}
-                </button>
-              ),
-            )}
-          </div>
+          <MapTabs g={g} />
           <h3>{prompts[sector]}</h3>
           {sector !== 'flight' && sector !== 'colonies' && <PortPicker g={g} />}
           <p className={ids.length ? 'plot-help' : undefined}>

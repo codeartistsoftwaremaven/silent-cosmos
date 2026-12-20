@@ -2,7 +2,9 @@ import { IntelGame, Ark, ArkLink, Tide } from './DeepSpace'
 import { PortPicker, portName } from './PortPicker'
 import { baseFor } from './engine/ports'
 import { WarPanel, WarOverlay } from './WarPanel'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
+import { situations } from './situation'
+import { SituationList, SituationLink, SituationOverlay } from './SituationView'
 import { TreeBoard, TreeInspector, useTree } from './DevelopmentTree'
 import {
   MessagesSquare,
@@ -670,6 +672,9 @@ export function Hud({ game: g }: { game: PublicGame }) {
     plot,
     sector,
     waypoint,
+    overview,
+    spot,
+    lens,
     front,
     battle,
     port,
@@ -683,6 +688,16 @@ export function Hud({ game: g }: { game: PublicGame }) {
   const tree = useTree(g, panel === 'all' || lab, lab)
   const displaying =
     !!panel && !tree && (panel === 'bridge' || deck.short) && !auto && !modal && !g.ending && deck.visible
+  const surveying = panel === 'overview' && !displaying
+  const allSpots = useMemo(() => situations(g), [g])
+  const items = lens === 'all' ? allSpots : allSpots.filter((s) => s.lens === lens)
+  const active = items.find((s) => s.key === spot)
+  const review = deck.reviewable
+    ? () => {
+        deck.review()
+        tab('bridge')
+      }
+    : undefined
   const planning = panel === 'plot' && !displaying
   const war = panel === 'war' && !displaying
   const ids = war ? g.war.fronts.map((f) => f.id) : planning ? targets(g, sector, port) : []
@@ -698,13 +713,22 @@ export function Hud({ game: g }: { game: PublicGame }) {
   const [hovered, highlight] = useState<number | null>(null)
   const preview = mapId === null && hovered !== null && ids.includes(hovered) ? hovered : null
   useEffect(() => highlight(null), [panel, sector, mapId, port])
-  const explore = () => plot('survey')
+  const explore = () => overview()
   const [speedMenu, setSpeedMenu] = useState(false)
   useEffect(() => setSpeedMenu(false), [panel, g.year, modal, pending])
   const [layer, setLayer] = useState('信号')
   useEffect(() => {
     if (!auto) return
-    if (!panel || panel === 'war' || panel === 'plot' || modal || g.ending || quick || pending) {
+    if (
+      !panel ||
+      panel === 'war' ||
+      panel === 'overview' ||
+      panel === 'plot' ||
+      modal ||
+      g.ending ||
+      quick ||
+      pending
+    ) {
       setAuto(false)
       return
     }
@@ -730,16 +754,20 @@ export function Hud({ game: g }: { game: PublicGame }) {
             ? 'middle tree-room'
             : displaying
               ? 'middle with-advice'
-              : war
-                ? 'middle planning war-room'
-                : planning
-                  ? 'middle planning'
-                  : 'middle'
+              : surveying
+                ? 'middle situation-view'
+                : war
+                  ? 'middle planning war-room'
+                  : planning
+                    ? 'middle planning'
+                    : 'middle'
         }
       >
         <section className="viewport">
           <Chart
             hidden={!!tree}
+            inspectWar={(key) => overview(key, 'war')}
+            situation={surveying ? { lens, items, active, choose: (key) => overview(key, lens) } : undefined}
             game={g}
             selected={selected}
             quality={quality}
@@ -760,6 +788,34 @@ export function Hud({ game: g }: { game: PublicGame }) {
             }
             track={(id) => plot('flight', id)}
             onPick={(id) => {
+              if (surveying) {
+                if (id === null) {
+                  if (spot) overview(undefined, lens)
+                  return
+                }
+                const event = items.find(
+                  (s) =>
+                    s.id === id &&
+                    (s.urgent || s.kind === 'battle' || s.kind === 'home' || s.kind === 'colony'),
+                )
+                if (event && active !== event) {
+                  overview(event.key, lens)
+                  return
+                }
+                if (id === 0) overview('port-0', 'industry')
+                else
+                  plot(
+                    g.world.colonies.includes(id)
+                      ? 'colonies'
+                      : g.stars[id].report?.tech
+                        ? 'contact'
+                        : g.world.full && g.stars[id].report?.tech === 0
+                          ? 'industry'
+                          : 'survey',
+                    id,
+                  )
+                return
+              }
               if (war) {
                 battle(id && ids.includes(id) ? id : undefined)
                 return
@@ -816,10 +872,13 @@ export function Hud({ game: g }: { game: PublicGame }) {
                 tab('bridge')
               }}
             />
+          ) : surveying ? (
+            <SituationOverlay g={g} items={allSpots} active={active} />
           ) : war ? (
             <WarOverlay g={g} />
           ) : planning ? (
             <>
+              <SituationLink g={g} items={allSpots} />
               <div className="plot-tip">
                 {preview
                   ? g.stars[preview].name + '　·　' + destinationSummary(g, preview, sector, port)
@@ -839,7 +898,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
             </>
           ) : (
             <div className="layers">
-              <small>图层</small>
+              <SituationLink g={g} items={allSpots} />
               {['信号', '资源', '军事', '外交'].map((k) => (
                 <button
                   aria-label={k + '图层'}
@@ -873,7 +932,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
           </div>
           {panel && (
             <>
-              <Notices g={g} />
+              {!surveying && <Notices g={g} />}
               {panel === 'bridge' ? (
                 <Bridge
                   g={g}
@@ -884,21 +943,10 @@ export function Hud({ game: g }: { game: PublicGame }) {
                     setGoal(v)
                   }}
                 />
+              ) : panel === 'overview' ? (
+                <SituationList g={g} items={items} active={active} review={review} />
               ) : panel === 'plot' ? (
-                <PlanPanel
-                  preview={preview}
-                  highlight={highlight}
-                  g={g}
-                  ids={ids}
-                  review={
-                    deck.reviewable
-                      ? () => {
-                          deck.review()
-                          tab('bridge')
-                        }
-                      : undefined
-                  }
-                />
+                <PlanPanel preview={preview} highlight={highlight} g={g} ids={ids} review={review} />
               ) : panel === 'war' ? (
                 <WarPanel g={g} highlight={highlight} preview={preview} />
               ) : tree ? (
@@ -943,7 +991,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
                             disabled={pending}
                             onClick={() => {
                               setSpeedMenu(false)
-                              if (panel === 'war' || panel === 'plot') tab('bridge')
+                              if (panel === 'war' || panel === 'plot' || panel === 'overview') tab('bridge')
                               setAuto(true)
                             }}
                           >
@@ -956,7 +1004,9 @@ export function Hud({ game: g }: { game: PublicGame }) {
                   )}
 
                   <button
-                    className={'next' + ((!deck.short && deck.visible) || pending ? ' secondary' : '')}
+                    className={
+                      'next' + ((!deck.short && deck.visible && !surveying) || pending ? ' secondary' : '')
+                    }
                     onClick={() => {
                       setSpeedMenu(false)
                       setAuto(false)

@@ -1,0 +1,719 @@
+/* Shared navigation between the live chart and the route planner. */
+.mission-filters button {
+  letter-spacing: 0;
+  white-space: nowrap;
+  padding-inline: 2px;
+}
+.viewport {
+  container-type: inline-size;
+}
+.viewport .situation-link {
+  gap: 7px;
+  font-size: 13px;
+  color: #9ce9fb;
+  background: #143549cc;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+.situation-link[data-danger='true'] {
+  color: #ff9f89;
+  background: #45282cee;
+}
+.situation-link svg {
+  width: 17px;
+  height: 17px;
+}
+.situation-link b {
+  font-weight: 400;
+  font-size: 12px;
+  color: inherit;
+}
+.planning .situation-link {
+  position: absolute;
+  right: 19px;
+  top: 17px;
+  border: 1px solid #67b6cc61;
+  border-radius: 5px;
+  background: #081e2deb;
+}
+.situation-view .chart-title {
+  color: #d8efff;
+}
+.situation-view .maptools {
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  flex-direction: column;
+  right: 14px;
+  background: #061727e6;
+  border-radius: 6px;
+}
+.situation-view .maptools button {
+  height: 39px;
+  width: 39px;
+}
+.situation-view .hud-feedback {
+  display: none;
+}
+.situation-lenses {
+  position: absolute;
+  top: 17px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 1px solid #5383a05e;
+  background: #041321eb;
+  display: flex;
+  gap: 2px;
+  box-shadow: 0 8px 24px #0109174f;
+  padding: 3px;
+  border-radius: 6px;
+}
+.situation-lenses button {
+  font-size: 13px;
+  white-space: nowrap;
+  padding: 8px 15px;
+  border-radius: 3px;
+  color: #adc9dd;
+  gap: 7px;
+}
+.situation-lenses button[aria-pressed='true'] {
+  color: #aef8ff;
+  background: #18425a;
+  box-shadow: inset 0 -2px #7be5ef;
+}
+.situation-lenses small {
+  color: #7eb8cc;
+  font-size: 12px;
+}
+.situation-lenses button svg {
+  width: 16px;
+  height: 16px;
+}
+.spot-pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.spot-pin {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: flex;
+  pointer-events: auto;
+  justify-content: flex-start;
+  gap: 7px;
+  color: var(--ink);
+  padding: 5px 8px;
+  opacity: 1;
+  border: 1px solid color-mix(in srgb, var(--ink) 48%, #12283b);
+  border-left: 3px solid var(--ink);
+  border-radius: 4px;
+  box-shadow:
+    0 4px 12px #0008,
+    inset 0 0 14px #72dcff08;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--ink) 12%, #081527), #061421f5);
+  text-align: left;
+}
+.spot-pin:not([style*='transform']),
+.spot-pin[hidden] {
+  display: none;
+}
+.spot-pin[aria-pressed='true'],
+.spot-pin:hover:not(:disabled),
+.spot-pin:focus-visible {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 22%, #081628);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ink) 25%, transparent);
+  z-index: 1;
+}
+.spot-pin[data-urgent='true'] {
+  background: #371d25f5;
+  box-shadow: 0 0 18px #ff412937;
+}
+.spot-pin > svg {
+  width: 18px;
+  height: 18px;
+}
+.spot-pin > span:not(.battle-balance),
+.spot-summary {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.spot-pin strong,
+.spot-pin small,
+.spot-summary strong,
+.spot-summary small {
+  font-size: 13px;
+  color: #edf7ff;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.spot-pin small,
+.spot-summary small {
+  font-size: 11px;
+  color: var(--ink);
+}
+.battle-balance {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 3px;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+  line-height: 1;
+  color: #76dfff;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 50px;
+}
+.battle-balance b:last-child {
+  color: #ff8c77;
+  text-align: right;
+}
+.battle-balance > span {
+  grid-row: 2;
+  grid-column: 1/-1;
+  background: #ff795f;
+  border-radius: 2px;
+  overflow: hidden;
+  height: 3px;
+}
+.battle-balance i {
+  display: block;
+  background: #64cfff;
+  height: 100%;
+}
+.situation-legend {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.situation-legend small {
+  font-size: 12px;
+  color: #b5cddd;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #010c18;
+}
+.situation-legend button {
+  white-space: nowrap;
+  gap: 8px;
+  border: 1px solid #6391ac6e;
+  border-radius: 5px;
+  padding: 9px 16px;
+  font-size: 13px;
+  background: linear-gradient(100deg, #0e2e44ee, #0b1929f5 50%, #37222cee);
+}
+.situation-legend .spot-alarm {
+  color: #ffc1a4;
+  border-color: #db775771;
+  background: #3d2025ed;
+}
+.score-link i {
+  height: 8px;
+  width: 8px;
+  background: #64d7ff;
+  transform: rotate(45deg);
+}
+.score-link i:last-of-type {
+  background: #ff795f;
+}
+.score-link b {
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  color: white;
+  margin: 0 10px;
+}
+.situation-legend button svg {
+  width: 15px;
+  height: 15px;
+}
+.spot-detail {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 16px;
+  width: min(800px, 89%);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 15px 42px 15px 19px;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--ink) 10%, #071626), #071626fb 63%);
+  border: 1px solid color-mix(in srgb, var(--ink) 48%, #16354c);
+  border-top: 2px solid var(--ink);
+  border-radius: 6px;
+  box-shadow: 0 8px 30px #0008;
+}
+.spot-close {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  color: #bbd2e2;
+  padding: 7px;
+}
+.spot-copy {
+  flex: 1;
+  min-width: 0;
+}
+.spot-copy > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.spot-copy > div > svg {
+  width: 20px;
+  height: 20px;
+}
+.spot-copy strong {
+  color: #f0f9ff;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spot-copy em {
+  font-style: normal;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.spot-copy p {
+  font-size: 13px;
+  margin: 6px 0 0;
+  line-height: 1.65;
+  color: #c4d7e7;
+}
+.spot-copy > small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink);
+  margin-top: 5px;
+}
+.spot-options {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.spot-options button {
+  color: #c6efff;
+  background: #10364e;
+  border: 1px solid #497590;
+  border-radius: 4px;
+  gap: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.spot-options button:hover:not(:disabled) {
+  background: #1b536b;
+}
+.spot-options .spot-action {
+  flex-direction: column;
+  background: var(--ink);
+  border-color: transparent;
+  color: #121f2e;
+  font-weight: 600;
+}
+.spot-options .spot-action:hover:not(:disabled) {
+  background: #fff2ce;
+  color: #17263c;
+}
+.spot-options .spot-barter {
+  flex-direction: column;
+  color: #ffda91;
+  border-color: #896c42;
+  background: #302517;
+}
+.situation-lenses button[data-alert='true'] {
+  color: #ff9b80;
+}
+.situation-lenses button[data-alert='true'] small {
+  color: #ff9b80;
+}
+.spot-options small {
+  font-size: 11px;
+  color: inherit;
+}
+.spot-options button svg,
+.situation-heading button svg {
+  width: 15px;
+  height: 15px;
+}
+.situation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+.situation-heading h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 19px;
+}
+.situation-heading h3 small {
+  font-size: 13px;
+  font-weight: 400;
+  color: #8bb4ce;
+}
+.situation-heading button {
+  gap: 4px;
+  color: #8ad7f8;
+  font-size: 13px;
+  padding: 5px;
+}
+.situation-feed {
+  border-top: var(--line);
+}
+.situation-feed > button {
+  display: flex;
+  width: 100%;
+  padding: 12px 6px;
+  gap: 12px;
+  text-align: left;
+  justify-content: start;
+  border-bottom: var(--line);
+  color: var(--ink);
+}
+.situation-feed > button[aria-pressed='true'] {
+  box-shadow: inset 2px 0 var(--ink);
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.spot-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  border-radius: 50%;
+  color: var(--ink);
+}
+.spot-summary {
+  gap: 4px;
+}
+.spot-summary strong {
+  font-size: 15px;
+}
+.spot-summary small {
+  font-size: 12px;
+}
+.spot-time {
+  margin-left: auto;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.spot-time .battle-balance {
+  margin-top: 4px;
+  min-width: 67px;
+  font-size: 11px;
+}
+.situation-feed button > svg {
+  width: 15px;
+  height: 15px;
+  color: #709ab3;
+}
+.empty-signals {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: #96b2cb;
+  font-size: 14px;
+  padding: 24px 0;
+}
+@media (max-width: 860px) and (orientation: portrait) {
+  .middle.situation-view .command-dock {
+    height: 45%;
+  }
+  .situation-view .command-dock .scroll {
+    padding: 8px 13px;
+  }
+}
+@media (max-width: 900px), (max-height: 670px) {
+  .situation-feed > button {
+    padding: 7px 4px;
+    gap: 8px;
+  }
+  .situation-heading {
+    padding-bottom: 5px;
+  }
+  .situation-heading h3 {
+    font-size: 15px;
+  }
+  .situation-panel .mission-filters {
+    margin-bottom: 4px;
+  }
+  .spot-summary strong {
+    font-size: 13px;
+  }
+  .spot-summary small {
+    font-size: 11px;
+  }
+  .spot-time .battle-balance {
+    min-width: 50px;
+  }
+  .spot-glyph {
+    width: 27px;
+    height: 27px;
+  }
+  .spot-glyph svg {
+    width: 16px;
+    height: 16px;
+  }
+  .mission-filters button {
+    font-size: 12px;
+    padding-inline: 1px;
+  }
+}
+@container (max-width:815px) {
+  .situation-view .chart-title,
+  .planning .situation-link b,
+  .layers .situation-link b {
+    display: none;
+  }
+  .situation-lenses button {
+    padding: 7px 10px;
+  }
+  .spot-detail {
+    width: 96%;
+    gap: 9px;
+    padding: 10px 33px 10px 12px;
+    bottom: 7px;
+  }
+  .spot-options button {
+    font-size: 12px;
+    padding: 6px 9px;
+  }
+  .spot-options .spot-barter small {
+    white-space: normal;
+  }
+  .planning .situation-link {
+    right: 6px;
+    font-size: 11px;
+    top: 7px;
+    padding: 6px;
+  }
+  .planning .chart-title {
+    display: none;
+  }
+}
+@container (max-width:600px) {
+  .situation-lenses {
+    top: 6px;
+    max-width: 98%;
+    gap: 0;
+    padding: 2px;
+  }
+  .situation-lenses button {
+    gap: 4px;
+    padding: 6px clamp(6px, 2cqw, 12px);
+    font-size: 12px;
+  }
+  .situation-lenses small {
+    font-size: 10px;
+  }
+  .situation-lenses button svg,
+  .situation-legend small,
+  .layers .situation-link svg,
+  .planning .situation-link svg {
+    display: none;
+  }
+  .situation-view .maptools {
+    right: 5px;
+  }
+  .situation-view .maptools button {
+    height: 29px;
+    width: 29px;
+    padding: 4px;
+  }
+  .situation-view .maptools svg {
+    width: 16px;
+    height: 16px;
+  }
+  .situation-legend {
+    bottom: 7px;
+  }
+  .situation-legend button {
+    font-size: 11px;
+    padding: 6px 10px;
+  }
+  .situation-legend b {
+    font-size: 13px;
+    margin: 0;
+  }
+  .spot-pin {
+    padding: 3px 4px;
+    gap: 4px;
+    border-left-width: 2px;
+  }
+  .spot-pin strong {
+    font-size: 11px;
+  }
+  .spot-pin small {
+    font-size: 10px;
+  }
+  .spot-pin > svg {
+    width: 14px;
+    height: 14px;
+  }
+  .spot-pin[data-kind='battle'] svg {
+    display: none;
+  }
+  .spot-pin .battle-balance {
+    min-width: 29px;
+    font-size: 10px;
+  }
+  .spot-detail {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    max-height: 49%;
+    overflow-y: auto;
+    padding: 8px 11px;
+  }
+  .spot-copy {
+    flex: auto;
+  }
+  .spot-copy > div {
+    font-size: 14px;
+    gap: 6px;
+    margin-right: 22px;
+  }
+  .spot-copy > div > svg {
+    height: 16px;
+    width: 16px;
+  }
+  .spot-copy em,
+  .spot-copy p,
+  .spot-copy > small {
+    font-size: 11px;
+  }
+  .spot-copy p {
+    margin-top: 3px;
+    line-height: 1.4;
+  }
+  .spot-copy > small {
+    margin-top: 2px;
+  }
+  .spot-options button {
+    flex: 1;
+    min-height: 32px;
+    padding: 4px;
+    gap: 3px;
+  }
+  .spot-options small {
+    font-size: 10px;
+  }
+  .spot-close {
+    right: 0;
+    top: 0;
+  }
+  .viewport .plot-tip {
+    left: 8px;
+    right: 80px;
+    transform: none;
+    max-width: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    top: 7px;
+    padding: 6px 8px;
+  }
+  .planning .situation-link {
+    padding: 6px 7px;
+  }
+  .viewport .layers button {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  .viewport:has(.layers) .chart-title {
+    display: none;
+  }
+}
+@container (max-width:365px) {
+  .situation-lenses button {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+  .spot-detail {
+    padding: 5px 8px;
+    max-height: 56%;
+    gap: 3px;
+  }
+  .spot-options button {
+    min-height: 30px;
+  }
+  .spot-copy p,
+  .spot-copy > small {
+    font-size: 10px;
+    margin: 2px 0;
+  }
+  .spot-options .spot-barter small {
+    max-width: 72px;
+    white-space: normal;
+  }
+  .spot-options button {
+    font-size: 11px;
+  }
+  .spot-options button svg {
+    display: none;
+  }
+  .spot-options .spot-barter {
+    font-size: 11px;
+  }
+  .situation-lenses small {
+    display: none;
+  }
+  .situation-feed button > svg {
+    display: none;
+  }
+}
+@media (max-height: 490px) and (orientation: landscape) {
+  .situation-view .chart-title,
+  .situation-legend small {
+    display: none;
+  }
+  .situation-lenses {
+    top: 4px;
+  }
+  .situation-lenses button {
+    padding: 5px 9px;
+  }
+  .spot-detail {
+    max-height: 48%;
+    overflow-y: auto;
+  }
+  .situation-view .maptools button {
+    height: 26px;
+    width: 26px;
+    padding: 2px;
+  }
+  .spot-pin {
+    font-size: 10px;
+    padding: 2px;
+    gap: 3px;
+  }
+  .spot-pin strong,
+  .spot-pin small {
+    font-size: 10px;
+  }
+  .spot-pin > svg {
+    display: none;
+  }
+  .spot-pin .battle-balance {
+    min-width: 30px;
+    font-size: 10px;
+  }
+}

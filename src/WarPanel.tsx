@@ -1,3 +1,4 @@
+import { force } from './situation'
 import { Squadron } from './DeepSpace'
 import { tactics } from './engine/war'
 import { useState } from 'react'
@@ -16,7 +17,6 @@ import {
   cycle,
   type Front,
   type Offer,
-  type Banner,
 } from './engine/war'
 import { distance, transit } from './engine/galaxy'
 import { baseFor } from './engine/ports'
@@ -25,11 +25,9 @@ import { PortPicker, portName } from './PortPicker'
 import './war.css'
 
 type Props = { g: PublicGame }
-const strength = (f: Front, side: Banner) =>
-  f.sorties.filter((s) => s.side === side).reduce((sum, s) => sum + s.power, 0)
 function Force({ f }: { f: Front }) {
-  const a = f.blue + strength(f, 'blue'),
-    b = f.red + strength(f, 'red')
+  const a = force(f, 'blue'),
+    b = force(f, 'red')
   return (
     <div className="force">
       <b>{a}</b>

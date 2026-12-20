@@ -1,4 +1,4 @@
-# 寂静星海 · Silent Cosmos 2.6.0
+# 寂静星海 · Silent Cosmos 2.7.0
 
 单人、简体中文的回合制科幻策略游戏。太阳系在 2400 年收到来自 50 光年外的脉冲。玩家看到的永远是有限光速带来的过去。
 
@@ -11,6 +11,18 @@
 下载发行页的 `Silent-Cosmos-*.zip` 并解压。安装 Python 3 后，在 Windows 双击 `start-local.cmd`，或在解压目录运行 `python serve.py`。打开 [本机游戏入口](http://127.0.0.1:4186/)。服务仅监听本机，并且只提供 dist 目录。
 
 开发时使用 Node 22 和 npm。首次运行 `npm ci`，之后执行 `npm run dev`。生产构建用 `npm run build`，也可将 dist 复制到任意静态站点目录。
+
+## 2.7 星区态势
+
+在顾问通讯里点「查看星图」，或按 **G** 进入态势总览。打开「星图行动」也会先到这里。点地图标记或右侧动态即可定位。选择「战况」「建设」「通讯」「航行」可单独查看一类动态。按 **Esc** 收起详情，按 **M** 直接测绘。
+
+![战线、商队、提案和袭港预警](docs/screenshots/situation-raid.jpg)
+
+点战线可比较双方预计战力，检查能否及时赶到，直接派出观测舰或增援。要改变立场和舰队组成，选择「阵营与编队」。战报在途中时，地图只显示预计收报时间。接到袭港警告后，点红色标记可以直接护航。文明舰队打击和潮汐请进入「查看防线」选择预案。
+
+| 预警与港口护航 | 商队停靠与兑换 |
+| --- | --- |
+| ![袭港航线](docs/screenshots/situation-escort.jpg) | ![商队现货兑换](docs/screenshots/situation-trade.jpg) |
 
 ## 2.6 文明与星舰
 
@@ -60,7 +72,7 @@
 
 ## 在星图上派遣第一艘船
 
-1. 点「星图行动」或按 M。将鼠标放在候选星系上比较回传年份。点编号，或从太阳系拖线到目标。预览期间可随时换星，不扣资源。
+1. 点「星图行动 → 测绘」或按 M。将鼠标放在候选星系上比较回传年份。点编号，或从太阳系拖线到目标。预览期间可随时换星，不扣资源。
 2. 选「发射探测器」。在「在途」可追踪探测器和返程数据。推进时间直到报告送达。首份报告额外奖励 20 物质，首次测绘至少 24 或 48 光年的星系还可分别多得 12 或 25 科研。
 3. 点指挥台的回传报告。在完整战役里，若星系无人，可派采矿船。若发现文明，可以发送定向信号。之后也可以在「开发」和「联络」找到目标。
 
@@ -100,7 +112,7 @@
 
 ## 验收
 
-执行 `npm run check`、`npm test`、`npm run build`。服务启动后依次执行 `npm run test:browser`、`node tests/map.mjs`、`node tests/war.mjs`、`node tests/lighthouse.mjs`、`node tests/era.mjs`、`node tests/tree.mjs`、`node tests/ships.mjs`。默认测试地址为上述入口，可用 GAME_URL 覆盖。Windows 默认使用本机 Edge，其他平台需 Playwright Chromium。截图输出到 test-results。
+执行 `npm run check`、`npm test`、`npm run build`。服务启动后依次执行 `npm run test:browser`、`node tests/map.mjs`、`node tests/war.mjs`、`node tests/lighthouse.mjs`、`node tests/era.mjs`、`node tests/tree.mjs`、`node tests/ships.mjs`、`node tests/situation.mjs`。默认测试地址为上述入口，可用 GAME_URL 覆盖。Windows 默认使用本机 Edge，其他平台需 Playwright Chromium。截图输出到 test-results。
 
 阅读 [设计文档](docs/GAME_DESIGN.md)、[架构说明](docs/ARCHITECTURE.md)、[开发记录](docs/CHANGELOG.md)、[美术记录](docs/ART.md) 和 [验收说明](docs/QA.md)。第三方依赖声明见 public/THIRD_PARTY.txt。
 

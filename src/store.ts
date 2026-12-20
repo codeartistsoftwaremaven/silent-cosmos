@@ -1,3 +1,4 @@
+import type { Lens } from './situation'
 import { domainOrder, type Order2 } from './engine/domain'
 import { defaultFleet, type Fleet } from './engine/war'
 import type { Port } from './engine/ports'
@@ -44,7 +45,7 @@ type Overlay =
   | 'defense'
   | null
 type Dock = 'bridge' | 'plot' | 'war' | 'all'
-export type Panel = Dock | 'star' | 'civil' | 'research' | 'intel' | 'fleet' | 'diplo' | null
+export type Panel = Dock | 'overview' | 'star' | 'civil' | 'research' | 'intel' | 'fleet' | 'diplo' | null
 type Slots = Partial<Record<Slot, Game>>
 type Store = {
   game?: PublicGame
@@ -55,6 +56,10 @@ type Store = {
   setFleet: (fleet: Fleet) => void
   port: Port
   setPort: (port: Port) => void
+  lens: Lens
+  spot: string | null
+  overview: (spot?: string, lens?: Lens) => void
+  systemAt: (id: number) => void
   front: number | null
   trading: boolean
   battle: (id?: number, trading?: boolean) => void
@@ -140,15 +145,19 @@ export const useGame = create<Store>((set, get) => {
       game: visible(g),
       modal: g.first ? 'signal' : keep,
       ...(reset || (old && g.year !== old.year)
-        ? !reset && get().panel === 'war' && !g.ending
-          ? {
-              front: old?.war.start === g.war.start ? get().front : null,
-              trading: get().trading && !g.war.raids.some((r) => !r.guarded),
-            }
-          : { panel: 'bridge' as const, dock: 'bridge' as const }
+        ? !reset && get().panel === 'overview' && !g.ending
+          ? {}
+          : !reset && get().panel === 'war' && !g.ending
+            ? {
+                front: old?.war.start === g.war.start ? get().front : null,
+                trading: get().trading && !g.war.raids.some((r) => !r.guarded),
+              }
+            : { panel: 'bridge' as const, dock: 'bridge' as const }
         : {}),
       ...(reset
         ? {
+            lens: 'all' as const,
+            spot: null,
             selected: 1,
             focus: 0,
             port: null,
@@ -174,6 +183,11 @@ export const useGame = create<Store>((set, get) => {
     setPort: (port) => set({ port }),
     front: null,
     trading: false,
+    lens: 'all',
+    spot: null,
+    overview: (spot, lens = 'all') =>
+      set({ panel: 'overview', dock: 'plot', spot: spot ?? null, lens, quick: false, message: '' }),
+    systemAt: (selected) => set({ selected, modal: 'system', quick: false, message: '' }),
     battle: (id, trading = false) =>
       set((s) => ({
         trading,

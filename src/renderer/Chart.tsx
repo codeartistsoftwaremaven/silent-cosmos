@@ -1,3 +1,12 @@
+import { SpotPin } from '../SituationView'
+import {
+  drawSpots,
+  spotLayout,
+  frameSituations,
+  drawTerritory,
+  overlaps,
+  type SituationView,
+} from './SituationLayer'
 import { drawWar } from './WarLayer'
 import { returning as inbound, routeName } from '../navigation'
 import { chartPosition, drawHull, drawPulse, hullOf, hulls, type Hull } from './Ships'
@@ -10,6 +19,8 @@ import type { PublicGame } from '../engine/simulation'
 
 type Props = {
   hidden?: boolean
+  situation?: SituationView
+  inspectWar: (key: string) => void
   planning?: {
     base: number
     war: boolean
@@ -91,6 +102,7 @@ function star(c: CanvasRenderingContext2D, p: Point, r: number, color: string) {
 export default function Chart(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null!)
   const origin = useRef<HTMLDivElement>(null)
+  const spotNodes = useRef(new Map<string, HTMLButtonElement>())
   const pins = useRef<(HTMLButtonElement | null)[]>([])
   const frameCourse = useRef<() => void>(() => {})
   const latest = useRef(props)
@@ -111,13 +123,15 @@ export default function Chart(props: Props) {
       target.current = { x, y, z: 1.55 }
     }
   }, [focus])
-  const viewKey = props.planning
-    ? [props.planning.base, props.planning.war, ...props.planning.ids].join(',') +
-      ':' +
-      props.planning.target +
-      ':' +
-      props.planning.tracking
-    : ''
+  const viewKey = props.situation
+    ? ['situations', props.situation.lens, props.situation.active?.key ?? '', props.game.year].join(':')
+    : props.planning
+      ? [props.planning.base, props.planning.war, ...props.planning.ids].join(',') +
+        ':' +
+        props.planning.target +
+        ':' +
+        props.planning.tracking
+      : ''
   useEffect(() => {
     if (viewKey) frameCourse.current()
   }, [viewKey])
@@ -141,6 +155,11 @@ export default function Chart(props: Props) {
     const baseScale = () => Math.min(w / 133, h / 101)
     const fingers = new Map<number, Point>()
     frameCourse.current = () => {
+      const view = latest.current.situation
+      if (view && w && h) {
+        target.current = frameSituations(view, latest.current.game, w, h, baseScale())
+        return
+      }
       const plan = latest.current.planning
       if (!plan || !w || !h) return
       const ids = plan.target === null ? plan.ids : [plan.target]
@@ -190,7 +209,7 @@ export default function Chart(props: Props) {
       }
     }
     let sketch = false
-    let ships: { p: Point; id: number; r: number; label: string }[] = []
+    let ships: { p: Point; id: number; r: number; label: string; spotKey?: string }[] = []
     let markers: { p: Point; id: number }[] = []
     const shipAt = (p: Point) =>
       ships.filter((s) => distance(s.p, p) < s.r).sort((a, b) => distance(a.p, p) - distance(b.p, p))[0]
@@ -261,8 +280,10 @@ export default function Chart(props: Props) {
         if (s?.id) latest.current.onPick(s.id)
       } else if (!moved && drag) {
         const ship = shipAt(point(ev))
-        if (ship && (!s || distance(project(s), point(ev)) > 15)) latest.current.track(ship.id)
-        else latest.current.onPick(s?.id ?? null)
+        if (ship && (!s || distance(project(s), point(ev)) > 15)) {
+          if (ship.spotKey) latest.current.inspectWar(ship.spotKey)
+          else latest.current.track(ship.id)
+        } else latest.current.onPick(s?.id ?? null)
       }
       sketch = false
       mouse = undefined
@@ -313,8 +334,12 @@ export default function Chart(props: Props) {
       if (latest.current.hidden || !w || !h || time - last < [32, 22, 15][quality]) return
       const k = 1 - Math.exp(-(time - last) / 85)
       last = time
-      const { game, selected: activeId, layer, planning } = latest.current
-      const selected = planning ? (planning.target ?? -1) : activeId
+      const { game, selected: activeId, layer, planning, situation } = latest.current
+      const selected = situation
+        ? (situation.active?.id ?? -1)
+        : planning
+          ? (planning.target ?? -1)
+          : activeId
       for (const key of ['x', 'y', 'z'] as const) camera[key] += (target.current[key] - camera[key]) * k
       scale = baseScale() * camera.z
       const home = project(game.stars[0]),
@@ -345,14 +370,15 @@ export default function Chart(props: Props) {
       ctx.setLineDash([5, 5])
       circle(ctx, home.x, home.y, game.radius * scale, '#70e2ff65', '#1368841a')
       ctx.fillStyle = '#93e2f2cf'
-      if (!planning?.war && game.radius * scale > 68 && (!planning || w > 600))
+      if (!situation && !planning?.war && game.radius * scale > 68 && (!planning || w > 600))
         ctx.fillText('观测边界  ' + game.radius + ' 光年', home.x + 6, home.y + game.radius * scale - 8)
       const base =
         planning?.autoPort && planning.preview && !planning.tracking
           ? baseFor(game, planning.preview)
           : (planning?.base ?? 0)
       const port = pts[base]
-      if (hover?.id) {
+      if (situation) drawTerritory(ctx, game, pts, situation, time)
+      if (hover?.id && !situation) {
         ctx.beginPath()
         ctx.moveTo(port.x, port.y)
         ctx.lineTo(pts[hover.id].x, pts[hover.id].y)
@@ -489,7 +515,13 @@ export default function Chart(props: Props) {
         else drawPulse(ctx, col)
         ctx.restore()
       }
-      if (planning?.war || layer === '军事') drawWar(ctx, game, pts, time, w, !!planning?.war, selected)
+      const military = !!planning?.war || layer === '军事'
+      if (military || (situation ? ['all', 'war'].includes(situation.lens) : !planning?.target)) {
+        const units = drawWar(ctx, game, pts, time, w, !!planning?.war, selected, !military && !situation)
+        if (situation || military) ships.push(...units)
+      }
+      const tags = situation ? spotLayout(situation, pts, w, h, ships) : null
+      const occupied = tags ? [...tags.values()] : []
       labels = []
       const candidates = [...game.stars].sort(
         (a, b) =>
@@ -605,6 +637,14 @@ export default function Chart(props: Props) {
           if (!chosen && !owned && s.id) continue
           l.y = y - 26
         }
+        if (
+          situation &&
+          (situation.items.some((item) => item.id === s.id && tags?.has(item.key)) ||
+            occupied.some((box) => overlaps(box, { x: l.x, y: l.y - 13, w: width, h: 16 }, 3)) ||
+            (w < 600 && s.id && !chosen && !owned && !marked && !s.report) ||
+            l.y < (w < 600 ? 52 : 77))
+        )
+          continue
         labels.push({ ...l, id: s.id })
         ctx.fillStyle = battle
           ? '#fff5cf'
@@ -664,6 +704,7 @@ export default function Chart(props: Props) {
           ctx.restore()
         }
       }
+      if (situation && tags) drawSpots(ctx, situation, pts, tags, spotNodes.current)
       const hit = mouse && !drag ? shipAt(mouse) : undefined
       if (
         (hover || hit) &&
@@ -728,6 +769,23 @@ export default function Chart(props: Props) {
   return (
     <div className="chart" inert={props.hidden} aria-hidden={props.hidden}>
       <canvas aria-label="星图" ref={canvas} />
+      {props.situation && (
+        <div className="spot-pins">
+          {props.situation.items.map((s) => (
+            <SpotPin
+              key={s.key}
+              s={s}
+              g={props.game}
+              active={props.situation?.active === s}
+              bind={(el) => {
+                if (el) spotNodes.current.set(s.key, el)
+                else spotNodes.current.delete(s.key)
+              }}
+              choose={() => props.situation?.choose(s.key)}
+            />
+          ))}
+        </div>
+      )}
       {props.planning && (
         <div className="map-pins">
           <div className="home-handle" ref={origin} />
@@ -756,10 +814,15 @@ export default function Chart(props: Props) {
         </div>
       )}
       <div className="chart-title">
-        <b>{props.planning?.caption ?? '本地星区'}</b>
+        <b>{props.situation ? '星区态势' : (props.planning?.caption ?? '本地星区')}</b>
         <small>星图编号　{seed}</small>
       </div>
       <div className="maptools">
+        {props.situation && (
+          <button title="定位当前态势" onClick={() => frameCourse.current()}>
+            <LocateFixed />
+          </button>
+        )}
         {props.planning && (
           <button title="重看航线" onClick={() => frameCourse.current()}>
             <LocateFixed />
@@ -768,7 +831,7 @@ export default function Chart(props: Props) {
         <button
           title="返回母星"
           onClick={() => {
-            props.onPick(0)
+            if (!props.situation) props.onPick(0)
             target.current = { x: 0, y: 0, z: 1 }
           }}
         >

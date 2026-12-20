@@ -42,6 +42,7 @@ import './desk.css'
 import './expedition.css'
 import './era.css'
 import './tree.css'
+import './situation.css'
 
 const freshSeed = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
 function Tools() {
@@ -122,7 +123,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 2.6.0 <span /> 文明与星舰
+        版本 2.7.0 <span /> 星区态势
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -531,7 +532,7 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 2.6.0　·　文明与星舰
+              版本 2.7.0　·　星区态势
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />
@@ -604,6 +605,7 @@ function App() {
         else if (s.panel === 'research') s.tab(s.dock)
         else if (s.panel === 'all') s.tab('bridge')
         else if (s.panel === 'war') s.front === null ? s.tab('bridge') : s.battle()
+        else if (s.panel === 'overview') s.spot ? s.overview(undefined, s.lens) : s.tab('bridge')
         else if (s.panel === 'plot') s.waypoint === null ? s.tab('bridge') : s.plot(s.sector)
         else if (s.game && !s.game.ending) s.open('pause')
       }
@@ -613,6 +615,7 @@ function App() {
         if (e.code === 'KeyD') s.open('defense')
         if (e.code === 'KeyC') s.tab('bridge')
         if (e.code === 'KeyW' && s.game.world.full) s.battle()
+        if (e.code === 'KeyG') s.overview()
         if (e.code === 'KeyM') s.plot('survey')
         if (e.code === 'KeyH') s.select(0, true)
         const panel = (['star', 'civil', 'research', 'fleet', 'diplo', 'intel'] as const)[Number(e.key) - 1]
@@ -621,7 +624,9 @@ function App() {
       if (
         e.code === 'Space' &&
         e.target instanceof HTMLButtonElement &&
-        e.target.closest('.advice-screen,.planning,.speed-menu,.tree-board,.tree-inspector,.tree-heading')
+        e.target.closest(
+          '.advice-screen,.planning,.situation-view .spot-options,.situation-view .situation-lenses,.situation-view .spot-pin,.situation-view .situation-feed,.speed-menu,.tree-board,.tree-inspector,.tree-heading',
+        )
       )
         return
       if (e.code === 'Space' && s.game && !s.modal && !e.repeat && !(e.target instanceof HTMLInputElement)) {
