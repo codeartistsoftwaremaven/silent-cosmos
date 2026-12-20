@@ -1,0 +1,335 @@
+article[data-screen='setup'] {
+  width: min(560px, 94vw);
+}
+article[data-screen='assembly'] {
+  width: min(890px, 95vw);
+  background: linear-gradient(138deg, #0d2437, #06101efc 78%);
+  padding: 18px 26px 26px;
+}
+article[data-screen='assembly'] header {
+  margin-bottom: 10px;
+}
+.heritage > div,
+.assembly nav,
+.ballot,
+.treasury {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.heritage button {
+  flex-direction: column;
+  font-size: 13px;
+  border: var(--line);
+  padding: 10px 2px;
+  gap: 6px;
+}
+.heritage button.active,
+.assembly nav .active {
+  border-color: #71d8efab;
+  background: #38819626;
+}
+.heritage p {
+  font-size: 13px;
+  margin: 12px 0;
+  color: #a0bcd3;
+}
+.heritage b,
+.vote b {
+  color: #9fe7ff;
+  font-weight: 500;
+}
+.heritage i {
+  width: 30px;
+  height: 30px;
+  border-radius: 100%;
+  position: relative;
+  background:
+    radial-gradient(ellipse at 80% 75%, transparent 36%, #84e7ff69 64%, #b9edff 80%),
+    repeating-linear-gradient(15deg, #448ca3 0, #2e7a8d 3px, #195277 6px);
+  box-shadow:
+    inset -6px -7px 10px #020920eb,
+    0 0 15px #5890bd44;
+}
+.heritage i[data-orbit='1'] {
+  filter: hue-rotate(182deg);
+}
+.heritage i[data-orbit='1']:after {
+  content: '';
+  position: absolute;
+  inset: 10px -9px;
+  border-radius: 50%;
+  border-bottom: 3px solid #b3defe;
+  border-top: 1px solid #d6ecff63;
+  transform: rotate(-28deg);
+}
+.heritage i[data-orbit='2'] {
+  filter: hue-rotate(60deg) brightness(1.25);
+}
+.heritage i[data-orbit='3'] {
+  background: radial-gradient(circle at 57% 54%, #050d1d 59%, #75e4ed 71%);
+}
+.assembly nav button,
+.delegations button {
+  border: var(--line);
+  font-size: 14px;
+}
+.relay-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 80% 40%, #254962, #060f1b 78%);
+  margin: 14px 0 0;
+  padding: 18px 24px;
+  color: #c2d8ee;
+  font-size: 14px;
+}
+.relay-art h3 {
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 3px;
+  color: #fff;
+  margin: 5px 0;
+}
+.relay-art small {
+  color: #addbee;
+  letter-spacing: 2px;
+}
+.relay-art.sos {
+  background: radial-gradient(ellipse at 80% 40%, #47356d, #0e162e 78%);
+}
+.relay-art.filter {
+  background: radial-gradient(ellipse at 80% 40%, #734331, #151728 78%);
+}
+.orbital-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: -1;
+}
+.eclipse {
+  position: absolute;
+  right: 10%;
+  top: calc(50% - 65px);
+  width: 130px;
+  height: 130px;
+  z-index: -1;
+  color: #91deff;
+  background: radial-gradient(ellipse at 66% 52%, #000716 31%, #091428 60%, currentColor 71%);
+  border-radius: 100%;
+  transform: rotate(-21deg);
+  box-shadow: 0 0 25px currentColor;
+}
+.sos .eclipse {
+  color: #c9abff;
+}
+.filter .eclipse {
+  color: #ffaf70;
+}
+.eclipse i {
+  position: absolute;
+  inset: 44% -75%;
+  border: 1px solid;
+  border-radius: 100%;
+  box-shadow: 0 2px 8px currentColor;
+  opacity: 0.7;
+}
+.eclipse i:nth-child(2) {
+  inset: 10% -15%;
+  border-style: dashed;
+  transform: rotate(77deg);
+  opacity: 0.45;
+}
+.eclipse i:nth-child(3) {
+  inset: -22%;
+  border-style: dotted;
+  animation: halo-turn 60s linear infinite;
+}
+@keyframes halo-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eclipse i:nth-child(3) {
+    animation: none;
+  }
+}
+.treasury {
+  color: var(--ice);
+  background: #06142099;
+  padding: 9px;
+  font-size: 13px;
+  text-align: center;
+}
+.assembly h4 {
+  font-size: 16px;
+  color: #d6eefa;
+  margin: 17px 0 7px;
+}
+.assembly p {
+  color: #a8bfd2;
+  margin: 8px 0 14px;
+  font-size: 14px;
+}
+.assembly strong {
+  color: #ffce8c;
+  font-weight: 400;
+  font-size: 14px;
+}
+.ballot {
+  grid-template-columns: 1fr 1fr;
+  margin: 10px 0;
+}
+.vote {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  padding: 12px 15px;
+  align-content: start;
+  background: #14314a66;
+  border: var(--line);
+}
+.vote span {
+  color: #b7cde0;
+  font-size: 13px;
+  grid-column: 1/-1;
+}
+.vote:disabled {
+  opacity: 0.68;
+}
+.vote b {
+  white-space: nowrap;
+}
+.vote small {
+  text-align: right;
+  white-space: normal;
+  font-size: 12px;
+  color: #ebc88e;
+  grid-area: 1/2;
+}
+.vote:is([data-op='sell'], [data-op='ban'], [data-op='betray']) b,
+.senate-link.urgent span {
+  color: #ffc08c;
+}
+.delegations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 16px 0;
+}
+.senate-link {
+  width: 100%;
+  text-align: left;
+}
+.senate-link span {
+  display: grid;
+}
+.senate-link small {
+  font-size: 12px;
+  color: #99b9d2;
+}
+.senate-link.urgent {
+  border: 1px solid #efb97166;
+  background: #e5a65511;
+}
+.appeal-file + .appeal-file {
+  border-top: var(--line);
+  margin-top: 18px;
+}
+@media (min-width: 761px) and (max-height: 830px) {
+  article[data-screen='assembly'] {
+    max-height: 95dvh;
+    padding: 12px 24px;
+  }
+  article[data-screen='assembly'] header {
+    min-height: 38px;
+    margin-bottom: 7px;
+    padding-bottom: 7px;
+  }
+  .assembly nav button {
+    padding: 6px;
+  }
+  .relay-art {
+    padding: 10px 20px;
+    margin-top: 8px;
+  }
+  .relay-art h3 {
+    margin: 0;
+    font-size: 22px;
+  }
+  .treasury {
+    padding: 6px;
+  }
+  .assembly h4 {
+    margin: 10px 0 6px;
+  }
+  .assembly p {
+    margin: 5px 0 7px;
+  }
+  .vote {
+    padding: 9px 12px;
+    gap: 2px;
+  }
+}
+@media (max-width: 760px) {
+  article[data-screen='assembly'] {
+    padding: 12px 14px 20px;
+  }
+  .assembly nav button {
+    font-size: 12px;
+    gap: 2px;
+    padding: 8px 1px;
+  }
+  .assembly nav svg {
+    display: none;
+  }
+  .assembly nav {
+    gap: 3px;
+  }
+  .relay-art {
+    padding: 12px;
+    font-size: 12px;
+  }
+  .relay-art h3 {
+    font-size: 21px;
+  }
+  .relay-art small {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .eclipse {
+    right: -42px;
+    opacity: 0.6;
+  }
+  .treasury {
+    padding: 7px 0;
+    gap: 1px;
+    font-size: 11px;
+  }
+  .ballot {
+    grid-template-columns: 1fr;
+  }
+  .vote {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    padding: 10px;
+  }
+  .heritage > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .heritage button {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .heritage i {
+    width: 22px;
+    height: 22px;
+  }
+  .heritage i[data-orbit='1']:after {
+    inset: 6px -6px;
+  }
+}

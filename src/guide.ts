@@ -25,6 +25,8 @@ export function objective(g: PublicGame, goal: Goal) {
   const w = g.world,
     h = g.human
   if (w.nomad) return '方舟流浪中 · 寻找无人星系重建家园'
+  if (w.era.ascent)
+    return '飞升阵列 ' + w.era.ascent.steps + '/10 · ' + (w.era.ascent.stalled ? '缺少储备' : '恒星异常')
   if (w.beacon) return '守住灯塔至 ' + w.beacon + ' 年'
   if (!w.full) return '守住太阳系至 2700 年'
   if (goal === 'lighthouse')
@@ -161,7 +163,7 @@ export function guide(g: PublicGame, goal: Goal, can: Check): Step {
     return order('research', '提升探测器速度和母星防御，还有机会发生科技跃迁。')
   const ascend = w.full && goal === 'ascend' && !w.beacon
   if (ascend) {
-    if (!can('ascend')) return project('ascend', '科技、采能环和星际数据齐备。执行后将结束本局。')
+    if (!can('ascend')) return project('ascend', '科技、采能环和星际数据齐备。需连续供给十期，坐标将暴露。')
     if (!w.colonies.length && !w.traded.length && !g.routes.some((r) => r.kind === 'colony')) {
       const site = closest((s) => s.report?.tech === 0 && !can('colony', s.id))
       if (site && !can('colony', site.id))

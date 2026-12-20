@@ -1,3 +1,4 @@
+import { resolve, type Origin, type Resolution } from './engine/assembly'
 import type { Lens } from './situation'
 import { domainOrder, type Order2 } from './engine/domain'
 import { defaultFleet, type Fleet } from './engine/war'
@@ -42,6 +43,7 @@ type Overlay =
   | 'council'
   | 'contact'
   | 'relic'
+  | 'assembly'
   | 'defense'
   | null
 type Dock = 'bridge' | 'plot' | 'war' | 'all'
@@ -83,6 +85,8 @@ type Store = {
   panel: Panel
   modal: Overlay
   quality: number
+  music: boolean
+  toggleMusic: () => void
   volume: number
   message: string
   storageError: boolean
@@ -90,7 +94,8 @@ type Store = {
   construct: (id: number, kind: Facility) => void
   build: (key: Project, target?: number, port?: Port) => void
   research: (i: number) => void
-  start: (seed: number, full: boolean) => void
+  resolution: (order: Resolution) => void
+  start: (seed: number, full: boolean, origin?: Origin) => void
   resume: (slot: Slot) => void
   can: (k: Order | Project, target?: number, port?: Port) => string | undefined
   manual: () => Promise<void>
@@ -144,7 +149,7 @@ export const useGame = create<Store>((set, get) => {
       quick: false,
       game: visible(g),
       ...(g.world.blockades[get().port ?? 0] ? { port: null } : {}),
-      modal: g.first ? 'signal' : keep,
+      modal: g.first ? 'signal' : g.resumeYear && (reset || g.year !== old?.year) ? 'defense' : keep,
       ...(reset || (old && g.year !== old.year)
         ? !reset && get().panel === 'overview' && !g.ending
           ? {}
@@ -258,6 +263,16 @@ export const useGame = create<Store>((set, get) => {
     dock: 'bridge',
     modal: null,
     quality: pref('quality', 1, 2),
+    music: !!pref('music', 1, 1),
+    toggleMusic: () => {
+      const music = !get().music
+      set({ music })
+      try {
+        localStorage.setItem('cosmos.music', String(Number(music)))
+      } catch {
+        /* session only */
+      }
+    },
     volume: pref('volume', 32, 100),
     can: (k, target = get().selected, port = null) =>
       state &&
@@ -276,7 +291,10 @@ export const useGame = create<Store>((set, get) => {
     research: (i) => {
       if (state) show(develop(state, i))
     },
-    start: (seed, full) => show(createGame(seed, full), true),
+    resolution: (order) => {
+      if (state) show(resolve(state, order), false, 'assembly')
+    },
+    start: (seed, full, origin) => show(createGame(seed, full, origin), true),
     resume: (slot) => {
       const g = get().slots[slot]
       if (g) show(g, true)

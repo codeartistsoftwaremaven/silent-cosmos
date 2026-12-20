@@ -29,6 +29,7 @@ import { MapTabs } from './Expedition'
 import { portName } from './PortPicker'
 
 const icons: Record<Spot['kind'], LucideIcon> = {
+  assembly: MessagesSquare,
   recon: Radio,
   battle: Swords,
   raid: ShieldAlert,
@@ -254,6 +255,8 @@ function Operations({ g, s }: { g: PublicGame; s: Spot }) {
       </>
     )
   switch (s.kind) {
+    case 'assembly':
+      return <button onClick={() => open('assembly')}>进入星际议会</button>
     case 'strike':
     case 'tide':
       return (

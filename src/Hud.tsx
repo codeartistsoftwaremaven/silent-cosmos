@@ -1,3 +1,5 @@
+import { battlePlan } from './engine/war'
+import { AssemblyLink } from './Assembly'
 import { IntelGame, Ark, ArkLink, Tide } from './DeepSpace'
 import { PortPicker, portName } from './PortPicker'
 import { baseFor } from './engine/ports'
@@ -339,6 +341,7 @@ function Sidebar({ game: g }: { game: PublicGame }) {
             )}
           </>
         )}
+        {panel === 'diplo' && w.full && <AssemblyLink g={g} />}
         {panel === 'diplo' &&
           (w.colonies.includes(selected) ? (
             <>
@@ -460,6 +463,9 @@ function Status({ g }: { g: PublicGame }) {
 }
 function Notices({ g }: { g: PublicGame }) {
   const { open, battle, panel, trading, overview } = useGame()
+  const windowFront = g.war.fronts.find(
+    (f) => f.detected && f.detected > g.year - 10 && !battlePlan(g, f, null).reason,
+  )
   const intruder = g.world.intruders.find((s) => !s.masked)
   const raid = g.war.raids.filter((r) => !r.guarded).sort((a, b) => a.due - b.due)[0]
   const id = g.decisions.current,
@@ -472,6 +478,16 @@ function Notices({ g }: { g: PublicGame }) {
           <span>
             <small>临时提案{incidents[id].sequel ? ' · 故事续篇' : ''}　推进将放弃</small>
             {incidents[id].title}
+          </span>
+          <ChevronRight />
+        </button>
+      )}
+      {windowFront && panel === 'bridge' && !intruder && !raid && !wave && (
+        <button className="desk-notice" onClick={() => battle(windowFront.id)}>
+          <Rocket />
+          <span>
+            {g.stars[windowFront.id].name} · 可派{g.war.side === 'neutral' ? '观测舰' : '增援舰'}　
+            {windowFront.clash} 年交战
           </span>
           <ChevronRight />
         </button>
@@ -528,6 +544,7 @@ function Bridge({
     planet: '行星开发',
     voyage: '方舟指令',
     intrigue: '派遣特使',
+    politics: '议会决议',
     sortie: '战区派遣',
     barter: '商队交易',
     mask: '干扰扫描',
@@ -569,7 +586,7 @@ function Bridge({
         : threat(g)
           ? '检查防线预案'
           : finish
-            ? '推进到 ' + (g.year + 10) + ' 年'
+            ? '推进到 ' + (g.resumeYear ?? g.year + 10) + ' 年'
             : deck.visible && deck.current
               ? deck.current.kind === 'order' && deck.current.id === 'silence'
                 ? '决定是否保持静默'
@@ -596,6 +613,7 @@ function Bridge({
           </div>
         )}
       </div>
+      {g.world.full && <AssemblyLink g={g} />}
       {g.world.ark && <ArkLink g={g} />}
       {report && scan ? (
         <button
@@ -763,7 +781,11 @@ export function Hud({ game: g }: { game: PublicGame }) {
       }
       next()
       const updated = useGame.getState().game!
-      if (updated.log.slice(0, updated.log.length - g.log.length).some((e) => e.level !== 'info'))
+      if (
+        updated.log
+          .slice(0, updated.log.length - g.log.length)
+          .some((e) => e.level !== 'info' || e.target !== undefined)
+      )
         setAuto(false)
     }, 1700)
     return () => clearTimeout(timer)
@@ -981,7 +1003,7 @@ export function Hud({ game: g }: { game: PublicGame }) {
               <div className="desk-clock">
                 <div className="clock-readout">
                   <span>
-                    回合　{Math.min(turns, (g.year - 2400) / 10 + 1)} / {turns}
+                    回合　{Math.min(turns, Math.floor((g.year - 2400) / 10) + 1)} / {turns}
                   </span>
                   <span>已执行 {g.human.used.length} 次　·　不限次数</span>
                 </div>
@@ -1037,7 +1059,8 @@ export function Hud({ game: g }: { game: PublicGame }) {
                       next()
                     }}
                   >
-                    推进 10 年<ChevronsRight />
+                    {g.resumeYear ? '继续至 ' + g.resumeYear : '推进 10 年'}
+                    <ChevronsRight />
                   </button>
                 </div>
               </div>

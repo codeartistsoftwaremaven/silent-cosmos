@@ -1,3 +1,4 @@
+import { adapted } from './assembly'
 import type { Civil, Game, Packet } from './simulation'
 import { distance, transit, type Point } from './galaxy'
 import { record, send } from './campaign'
@@ -26,7 +27,8 @@ export function radiate(g: Game) {
         w.domain.sites.filter((s) => s.id === id && s.ready).length +
         (h.silent ? -1 : 2) +
         Math.floor(h.exposure / 20) -
-        2 * w.levels[4],
+        2 * w.levels[4] -
+        (adapted(w, 'veil') ? 2 : 0),
     )
     if (!heat) continue
     for (const c of g.aliens) send(g, 'heat', id, c.id, 0, 1, heat)
@@ -112,6 +114,10 @@ export function receiveSearch(g: Game, p: Packet, c?: Civil) {
     return true
   }
   if (p.kind === 'recon') {
+    if (!p.to && w.nomad) {
+      g.queue.push({ ...p, kind: 'watch', sent: g.year, due: g.year + 30 })
+      return true
+    }
     const due = g.year + 30,
       id = p.to
     if (!w.intruders.some((s) => s.id === id && s.due === due)) {
@@ -129,11 +135,16 @@ export function receiveSearch(g: Game, p: Packet, c?: Civil) {
   }
   if (p.kind === 'watch') {
     const site = w.intruders.find((s) => s.id === p.to && s.due === g.year)
-    if (!site) return true
-    send(g, 'sample', p.to, p.from, site.masked || (!p.to && w.nomad) ? 0 : g.human.tech)
+    if (!site && (p.to || !w.nomad)) return true
+    send(g, 'sample', p.to, p.from, site?.masked || (!p.to && w.nomad) ? 0 : g.human.tech)
     return true
   }
   return false
+}
+export function vacateHome(g: Game) {
+  g.world.intruders = g.world.intruders.filter((s) => s.id !== 0)
+  g.world.warnings = g.world.warnings.filter((s) => !!s.target)
+  g.world.era.ascent = null
 }
 export function finishSearch(g: Game) {
   const remaining = g.world.intruders.filter((s) => s.due > g.year)

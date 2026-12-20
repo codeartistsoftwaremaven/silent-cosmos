@@ -35,7 +35,7 @@ export function report(dir, { n, first = 1, rows, strategies }) {
   const wars = sum(rows.map((r) => r.wars)),
     attacked = attacks(rows),
     total = rows.length
-  const lines = ['# 寂静星海 2.8 · 平衡实验', '']
+  const lines = ['# 寂静星海 3.2 · 平衡实验', '']
   const add = (...l) => lines.push(...l, '')
   const table = (header, body) =>
     add(
@@ -54,7 +54,7 @@ export function report(dir, { n, first = 1, rows, strategies }) {
       total +
       ' 局、' +
       sum(rows.map((r) => r.turns)) +
-      ' 回合**。每局从默认资源开始，采用公开信息决策。把除「最后的回声」外的结局都计为存活。各策略等权，这一混合样本包含大量故意消极的控制组，不能推算真人胜率。',
+      ' 回合**。各组以所选起源的初始资源开始，采用公开信息决策。把除「最后的回声」外的结局都计为存活。各策略等权，这一混合样本包含大量故意消极的控制组，不能推算真人胜率。',
   )
   add(
     '## 主动侦察',
@@ -76,6 +76,28 @@ export function report(dir, { n, first = 1, rows, strategies }) {
             ],
           ]
         : [],
+    ),
+  )
+  add(
+    '## 飞升与大过滤器',
+    '推迟组从首次满足启动条件起等 100 年再尝试启动，仍需支付十期费用。只有标明熄星、击穿或专属科技的组会主动应对大过滤器。提前结束不计为化解危机。核验组等回报再接纳或拒绝，其他求救组直接执行对应选择。',
+  )
+  table(
+    ['策略', '存活', '飞升', '遭打击局数', '完整化解危机', '接纳批次', '文明间战争次数'],
+    groups.flatMap((g, i) =>
+      i < 55 && ![29, 47, 49, 54].includes(i)
+        ? []
+        : [
+            [
+              name(i),
+              count(g),
+              g.filter((r) => r.ascended).length,
+              attacks(g).length,
+              g.filter((r) => r.resolved).length,
+              sum(g.map((r) => r.rescued)),
+              sum(g.map((r) => r.wars)),
+            ],
+          ],
     ),
   )
   if (first === 1 && n >= 100) {
@@ -131,6 +153,11 @@ export function report(dir, { n, first = 1, rows, strategies }) {
       [51, 52],
       [47, 53],
       [35, 36],
+      [49, 66],
+      [49, 57],
+      [55, 56],
+      [58, 59],
+      [60, 61],
     ].map(([i, j]) => {
       const a = [0, 0, 0, 0]
       groups[i].forEach((r, s) => {
@@ -179,7 +206,7 @@ export function report(dir, { n, first = 1, rows, strategies }) {
     '按 2400 年起算，仍存续的文明在对局结束时停止观察。平均观察年数含这些截尾样本，不能视为完整寿命。已覆灭者另列平均存续年数，原因按引擎记载的母星陷落事件统计。',
   )
   table(
-    ['文明', '结束时存续', '平均观察年数', '已覆灭者平均年数', '文明战争', '人类远征'],
+    ['文明', '结束时存续', '平均观察年数', '已覆灭者平均年数', '文明战争', '人类远征', '大过滤器'],
     peoples.map((p, i) => {
       const dead = rows.map((r) => r.deaths[i]).filter(Boolean)
       return [
@@ -187,7 +214,7 @@ export function report(dir, { n, first = 1, rows, strategies }) {
         pct(total - dead.length, total),
         avg(rows.map((r) => (r.deaths[i]?.[0] ?? r.year) - 2400)),
         avg(dead.map((d) => d[0] - 2400)),
-        ...['文明战争', '人类远征'].map((k) => dead.filter((d) => d[1] === k).length),
+        ...['文明战争', '人类远征', '大过滤器'].map((k) => dead.filter((d) => d[1] === k).length),
       ]
     }),
   )

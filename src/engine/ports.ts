@@ -20,6 +20,8 @@ export function portBlock(g: Network, id: number, port: Port) {
   if (port === id) return '请更换出发港或目标'
 }
 export const outbound = (p: Packet) =>
-  p.from === (p.port ?? 0) && p.kind !== 'leak' && !['broadcast', 'heat', 'sample'].includes(p.kind)
+  p.from === (p.port ?? 0) &&
+  p.kind !== 'leak' &&
+  !['broadcast', 'heat', 'sample', 'politics'].includes(p.kind)
 export const sameTask = (queue: Packet[], kind: Packet['kind'], id: number) =>
   queue.some((p) => (outbound(p) ? p.kind === kind && p.to === id : p.task === kind && p.from === id))

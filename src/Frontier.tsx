@@ -421,6 +421,12 @@ export function Defense() {
         <div>
           <small>赵衡　/　舰队司令</small>
           <p>
+            {g.resumeYear && (
+              <strong>
+                时间已暂停在 {g.year} 年。部署后可继续至 {g.resumeYear} 年。
+                <br />
+              </strong>
+            )}
             当前稳定度 {g.human.stability}%，人口 {g.human.population} 亿。
             {waves.length ? '每次威胁可部署一项预案，抵达时生效。' : '目前没有收到来袭警报。'}
           </p>

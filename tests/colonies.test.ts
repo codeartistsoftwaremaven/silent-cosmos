@@ -110,6 +110,6 @@ it('格式 5 的老殖民地保留矿场、科研和原有产出，可直接开�
   await save('manual', legacy as unknown as Game)
   const loaded = (await load('manual'))!
   expect(loaded).toEqual(g)
-  expect(loaded.version).toBe(9)
+  expect(loaded.version).toBe(10)
   expect(commission(loaded, 3, 'array').world.settlements[3]?.work).toHaveLength(1)
 })

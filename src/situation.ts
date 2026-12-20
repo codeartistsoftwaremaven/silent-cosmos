@@ -11,6 +11,7 @@ import { returning, routeName } from './navigation'
 export const lenses = { all: '综合', war: '战况', industry: '建设', news: '通讯', flight: '航行' }
 export type Lens = keyof typeof lenses
 export const colors = {
+  assembly: '#d8b0ff',
   recon: '#ff9b67',
   raid: '#ff725f',
   strike: '#ff725f',
@@ -66,6 +67,51 @@ export function situations(g: PublicGame) {
   const markers: Spot[] = []
   const name = (id: number) => stars[id].name
   const port = (id: number) => (id ? colonyName(g, id) : name(0))
+  for (const a of w.era.appeals)
+    if (!a.outcome)
+      markers.push({
+        key: 'appeal-' + a.id,
+        kind: 'assembly',
+        lens: 'news',
+        id: a.from,
+        title: name(a.from),
+        caption: a.pending ? '等待回音' : '难民求救',
+        priority: a.pending ? 6 : 1,
+        due: a.until,
+        urgent: !a.pending,
+        detail:
+          a.sent +
+          ' 年发出 · 声称遭到 ' +
+          name(a.rival) +
+          ' 追击。' +
+          (a.proof === 'trap' ? '船籍存疑。' : a.proof ? '船籍吻合。' : '尚未核验。'),
+      })
+  const c = w.era.crisis
+  if (c && c.loss === undefined)
+    markers.push({
+      key: 'filter',
+      kind: 'assembly',
+      lens: 'news',
+      id: 0,
+      title: '大过滤器',
+      caption: '工程 ' + c.phase + '/3',
+      priority: 1,
+      due: c.due,
+      urgent: c.phase < 3,
+      detail: '织网者的清洗波正在接近，请前往议会决策。',
+    })
+  if (w.era.ascent)
+    markers.push({
+      key: 'ascent',
+      kind: 'assembly',
+      lens: 'industry',
+      id: 0,
+      title: '科技飞升',
+      caption: '同步 ' + w.era.ascent.steps + '/10',
+      priority: 2,
+      urgent: w.era.ascent.stalled,
+      detail: '恒星异常持续暴露坐标，每期需支付 112 能源、52 物质、54 科研。',
+    })
   for (const s of w.intruders) {
     const cost = maskCost(w.levels[4])
     markers.push({

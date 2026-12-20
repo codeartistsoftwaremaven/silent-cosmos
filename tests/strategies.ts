@@ -1,3 +1,4 @@
+import { resolve, type Origin } from '../src/engine/assembly'
 import {
   advance,
   createGame,
@@ -7,7 +8,7 @@ import {
   type PublicGame,
   type Game,
 } from '../src/engine/simulation'
-import { develop, project, branches } from '../src/engine/campaign'
+import { develop, project, branches, projectBlock } from '../src/engine/campaign'
 import { prepare, tideResponse } from '../src/engine/defense'
 import { domainOrder } from '../src/engine/domain'
 import { warOrder, type Banner } from '../src/engine/war'
@@ -24,6 +25,9 @@ type Style = {
   active?: string
   voice?: boolean
   adaptive?: boolean
+  delay?: boolean
+  origin?: Origin
+  policy?: 'shade' | 'break' | 'verify' | 'rescue' | 'sell' | 'proxy'
   mask?: boolean
   side?: Banner
 }
@@ -70,6 +74,23 @@ export const strategies: Style[] = [
   { name: '预报避难城＋干扰', adaptive: true, active: 'city', tech: [5, 0], mask: true },
   { name: '按预报双科＋干扰', active: 'adaptive', tech: [0, 5], mask: true },
   { name: '援助外交', active: 'relief', tech: [2, 4, 0, 5, 3], adaptive: true },
+  { name: '隐匿优先双科', active: 'adaptive', tech: [4, 0, 5] },
+  { name: '隐匿双科＋熄星', active: 'adaptive', tech: [4, 0, 5], policy: 'shade' },
+  { name: '飞升＋击穿阵面', active: 'ascend', adaptive: true, tech: [2, 0, 5, 4, 1, 3], policy: 'break' },
+  ...(['verify', 'rescue', 'sell', 'proxy'] as const).map((policy, i) => ({
+    name: ['核验后救援', '直接接纳', '出卖航线', '代理战争'][i],
+    active: 'adaptive',
+    tech: [0, 5],
+    policy,
+  })),
+  ...(['earth', 'fleet', 'echo', 'veil'] as const).map((origin, i) => ({
+    name: ['地球联合体', '漂泊船团', '深空档案馆', '永夜城'][i] + '·专属科技',
+    active: 'adaptive',
+    tech: [0, 5],
+    origin,
+    policy: 'shade' as const,
+  })),
+  { name: '推迟百年飞升', active: 'ascend', adaptive: true, tech: [2, 0, 5, 4, 1, 3], delay: true },
 ]
 // Plans are built from the public projection only. The executor later applies normal validation.
 function plan(p: PublicGame, s: Style, t: number) {
@@ -77,6 +98,11 @@ function plan(p: PublicGame, s: Style, t: number) {
     w = p.world,
     h = p.human,
     k = s.active
+  if (p.resumeYear) {
+    if (k && k !== 'broadcast')
+      for (const wave of w.warnings) if (!wave.plan) a.push((g) => prepare(g, { ...wave, plan: 'intercept' }))
+    return a
+  }
   if (!t && !s.voice) a.push((g) => issue(g, 'silence'))
   if (k === 'broadcast' || k === 'guard') a.push((g) => issue(g, 'signal', 1 + t))
   if (k && k !== 'broadcast') {
@@ -93,6 +119,17 @@ function plan(p: PublicGame, s: Style, t: number) {
         if (!v.masked) a.push((g) => warOrder(g, { kind: 'mask', id: v.id, due: v.due }))
     for (const wave of w.warnings) if (!wave.plan) a.push((g) => prepare(g, { ...wave, plan: 'intercept' }))
     for (const r of p.war.raids) if (!r.guarded) a.push((g) => warOrder(g, { kind: 'defend', raid: r.id }))
+  }
+  if (s.origin && !w.era.unlocked && h.tech >= 4) a.push((g) => resolve(g, { op: 'unlock' }))
+  if (s.policy === 'shade' || s.policy === 'break') {
+    const op = s.policy
+    if (w.era.crisis) a.push((g) => resolve(g, { op }))
+  } else if (s.policy) {
+    for (const x of w.era.appeals)
+      if (!x.pending && !x.outcome) {
+        const op = s.policy === 'verify' && x.proof ? (x.proof === 'real' ? 'rescue' : 'deny') : s.policy
+        a.push((g) => resolve(g, { op, id: x.id }))
+      }
   }
   if (k === 'relief') {
     if (h.plants < 2) a.push((g) => issue(g, 'plant'))
@@ -196,18 +233,21 @@ function plan(p: PublicGame, s: Style, t: number) {
     if (w.nomad && w.domain.ship.hull <= 40) a.push((g) => domainOrder(g, { kind: 'ark', op: 'repair' }))
   }
   for (const i of s.tech ?? []) if (w.levels[i] < (k === 'lighthouse' ? 2 : 3)) a.push((g) => develop(g, i))
-  if (k === 'ascend') a.push((g) => project(project(g, 'dyson', 0), 'ascend', 0))
+  if (k === 'ascend') a.push((g) => project(g, 'dyson', 0))
   return a
 }
 export function play(seed: number, index: number) {
   const s = strategies[index]
-  let g = decide(createGame(seed, true), s.open ?? 'ignore'),
+  let g = decide(createGame(seed, true, s.origin), s.open ?? 'ignore'),
     actions = 1,
     active = 0,
     last = 2400,
     idle = 0,
     turns = 0
-  for (let t = 0; t < 60 && !g.ending; t++) {
+  let ready: number | undefined,
+    activeTurn = -1
+  while (g.year < 3000 && !g.ending) {
+    const t = Math.floor((g.year - 2400) / 10)
     let acted = t === 0
     for (const apply of plan(visible(g), s, t)) {
       const next = apply(g)
@@ -218,13 +258,24 @@ export function play(seed: number, index: number) {
       g = next
       if (g.ending) break
     }
+    if (!g.resumeYear && s.active === 'ascend' && !projectBlock(g, 'ascend', 0)) {
+      ready ??= g.year
+      if (!s.delay || g.year >= ready + 100) {
+        g = project(g, 'ascend', 0)
+        actions++
+        acted = true
+      }
+    }
     if (acted) {
       last = g.year
-      active++
+      if (activeTurn !== t) {
+        active++
+        activeTurn = t
+      }
     } else idle = Math.max(idle, g.year - last)
     if (!g.ending) {
       g = advance(g)
-      turns++
+      if (!g.resumeYear) turns++
     }
     for (const v of Object.values(g.human))
       if (typeof v === 'number' && (!Number.isFinite(v) || v < 0)) throw Error('资源越界')
@@ -240,6 +291,9 @@ export function play(seed: number, index: number) {
     actions,
     active,
     idle,
+    ascended: g.ending === 'ascend',
+    resolved: g.world.era.crisis?.loss === 0,
+    rescued: g.world.era.rescued,
     scouts: g.log.filter((e) => e.text.includes('发现未知侦察器')).length,
     hunts: g.world.history.filter((e) => e.text.includes('派出猎杀舰队')).length,
     first: g.stats.firstAttack,
@@ -250,17 +304,19 @@ export function play(seed: number, index: number) {
     cause:
       g.ending !== 'lost'
         ? null
-        : /辐射潮抵达/.test(g.stats.cause)
-          ? '辐射潮'
-          : /打击抵达/.test(g.stats.cause)
-            ? '文明打击'
-            : /劫掠/.test(g.stats.cause)
-              ? '劫掠'
-              : /能源短缺/.test(g.stats.cause)
-                ? '能源短缺'
-                : g.world.nomad
-                  ? '方舟失守'
-                  : '其他或复合损伤',
+        : /大过滤器/.test(g.stats.cause)
+          ? '大过滤器'
+          : /辐射潮抵达/.test(g.stats.cause)
+            ? '辐射潮'
+            : /打击抵达/.test(g.stats.cause)
+              ? '文明打击'
+              : /劫掠/.test(g.stats.cause)
+                ? '劫掠'
+                : /能源短缺/.test(g.stats.cause)
+                  ? '能源短缺'
+                  : g.world.nomad
+                    ? '方舟失守'
+                    : '其他或复合损伤',
     deaths: deaths.map((d) => (d ? [d.year, d.cause] : null)),
   }
 }

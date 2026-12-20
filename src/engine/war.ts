@@ -225,7 +225,7 @@ export function warAvailable(g: PublicGame) {
   if (!g.world.full) return false
   const cost = maskCost(g.world.levels[4])
   if (
-    g.world.intruders.some((s) => !s.masked) &&
+    g.world.intruders.some((s) => !s.masked && (s.id !== 0 || !g.world.nomad)) &&
     g.human.energy >= cost.energy &&
     g.human.science >= cost.science
   )
@@ -259,6 +259,7 @@ export function warOrder(game: Game, order: WarOrder) {
     h = g.human
   switch (order.kind) {
     case 'mask': {
+      if (!order.id && g.world.nomad) return game
       const s = g.world.intruders.find((s) => s.id === order.id && s.due === order.due)
       const cost = maskCost(g.world.levels[4])
       if (!s || s.masked || s.due <= g.year || h.energy < cost.energy || h.science < cost.science) return game
@@ -426,13 +427,24 @@ export function detectFronts(g: Game, migrating = false) {
       )
         continue
       f.detected = y
-      if (!migrating && y < f.news)
+      if (!migrating && y < f.news) {
+        const available = [1, 2, 3, 4].some(
+          (light) => !battlePlan(g, f, null, { light, heavy: 0, tactic: 'flank' }).reason,
+        )
         record(
           g,
-          g.stars[f.id].name + '战区信号抵达，' + f.clash + ' 年交战，' + f.news + ' 年接收战报。',
+          g.stars[f.id].name +
+            '战区信号抵达，' +
+            f.clash +
+            ' 年交战，' +
+            f.news +
+            ' 年接收战报。' +
+            (available ? '可按 W 派舰。' : ''),
           true,
           'info',
+          available ? f.id : undefined,
         )
+      }
     }
     if (y >= embargoStart(f) && y < f.news + margin && !relieved(f)) {
       const b = (w.blockades[f.id] ??= { battle: 0, damage: 0 })

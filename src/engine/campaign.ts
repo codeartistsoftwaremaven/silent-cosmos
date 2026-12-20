@@ -1,4 +1,5 @@
-import type { Intruder } from './hunt'
+import { adapted, newEra } from './assembly'
+import { vacateHome, type Intruder } from './hunt'
 import { flightBlock, hostileOrbit, type Blockade } from './conflict'
 import { copyGame } from './copy'
 import { baseFor, portBlock, sameTask, type Port } from './ports'
@@ -15,7 +16,7 @@ export const branches = [
   ['星际航行', '光帆', '聚变推进', '曲率帆', '每级航速 +0.12c，上限 0.9c'],
   ['信息科学', '信号解析', '引力透镜', '量子阵列', '每级科研产量 +5，观测 +10 光年'],
   ['军事科技', '激光阵列', '动能武器', '无人舰队', '提升远征和本土防御'],
-  ['隐匿科技', '电磁静默', '热量管理', '恒星伪装', '降低电波截获率及暴露度'],
+  ['隐匿科技', '电磁静默', '热量管理', '恒星伪装', '每级维护 3 能源，另每殖民地 +3、矿场 +2。降低截获与暴露'],
   ['文明工程', '太空城', '恒星采能', '星际方舟', '增加物质产量，解锁殖民、采能与方舟'],
 ]
 export const projects = {
@@ -32,7 +33,7 @@ export const projects = {
     55,
     '工程 2 · 在太阳系建设采能环，每回合能源 +36。未匹配潮汐预案时，过载额外损失 36 稳定度',
   ],
-  ascend: ['终极工程', 600, 520, 500, '全科技、采能环及星际数据，启动科技飞升'],
+  ascend: ['终极工程', 420, 320, 300, '持续 10 回合，每期 112 能源、52 物质、54 科研。异常会招致打击'],
   decode: ['解析脉冲', 8, 0, 15, '分三次还原天苑四的原始信号'],
   trade: ['交换技术', 12, 8, 0, '回信提供 90 科研点和终极工程所需数据'],
   ally: ['提议结盟', 30, 20, 25, '与交换过技术的文明建立同盟'],
@@ -47,6 +48,7 @@ export const fragments = [
 export const missions: Project[] = ['mine', 'colony', 'attack', 'scout', 'trade', 'ally', 'settle']
 export function initCampaign(full: boolean, seed = 0) {
   return {
+    era: newEra(),
     domain: domains(seed, 2400),
     full,
     levels: [0, 0, 0, 0, 0, 0],
@@ -87,7 +89,7 @@ export function record(
 }
 export function speed(g: Game) {
   const base = g.world.full ? 0.4 + 0.12 * g.world.levels[1] : Math.min(0.8, 0.4 + (g.human.tech - 1) * 0.05)
-  return Math.min(0.9, base + (has(g.world, 'sail') ? 0.1 : 0))
+  return Math.min(0.9, base + (adapted(g.world, 'fleet') ? 0.1 : 0) + (has(g.world, 'sail') ? 0.1 : 0))
 }
 export function send(
   g: Game,
@@ -163,6 +165,8 @@ export function projectBlock(g: Game, key: Project, id: number, port: Port = nul
     return '需要已交换技术的非盟友'
   if ((key === 'ark' && w.ark) || (key === 'dyson' && w.dyson)) return '已建成'
   if (key === 'settle' && (!w.nomad || g.queue.some((p) => p.kind === 'settle'))) return '需要流浪中的方舟'
+  if (key === 'ascend' && w.era.ascent) return '飞升工程进行中'
+  if (key === 'ascend' && (g.resumeYear ?? g.year + 10) + 90 > 3000) return '剩余时间不足 100 年'
   if (key === 'ascend' && (l.some((n) => n < 3) || !w.dyson)) return '需满级科技和采能环'
   if (key === 'ascend' && !w.colonies.length && !w.traded.length) return '请先建立殖民地或与外星文明交换技术'
   if (key === 'decode' && w.decode >= 3) return '已完成解析'
@@ -199,7 +203,12 @@ export function project(game: Game, key: Project, id: number, port: Port = null)
       w.dyson = true
       h.exposure = Math.min(100, h.exposure + 28)
     }
-    if (key === 'ascend') g.ending = 'ascend'
+    if (key === 'ascend') {
+      w.era.ascent = { steps: 0, stalled: false }
+      h.exposure = 100
+      record(g, '飞升阵列已点亮。恒星异常将持续暴露坐标，需再供给 10 期。', true, 'alert')
+      return g
+    }
     record(g, key === 'decode' ? fragments[w.decode++] : name + '已完成。', true, 'good')
   }
   return g
@@ -432,6 +441,7 @@ export function finish(g: Game) {
       return
     }
     w.nomad = 1
+    vacateHome(g)
     w.dyson = false
     w.beacon = 0
     h.plants = h.stations = 0
@@ -443,7 +453,8 @@ export function finish(g: Game) {
   }
   if (w.nomad && (!w.domain.ship.hull || !w.domain.ship.food) && g.year >= 3000) g.stats.cause = '方舟失守'
   if (w.full) {
-    if (w.beacon && g.year >= w.beacon && !w.nomad) g.ending = 'lighthouse'
+    if (w.era.ascent?.steps === 10) g.ending = 'ascend'
+    else if (w.beacon && g.year >= w.beacon && !w.nomad) g.ending = 'lighthouse'
     else if (
       w.nomad &&
       w.nomad >= 11 &&

@@ -391,7 +391,7 @@ export function development(g: PublicGame): Track[] {
       },
       {
         title: '科技飞升',
-        text: '满足全部条件后，在文明面板启动终极工程，达成科技飞升。',
+        text: '从文明面板启动，完成十期供给。恒星异常将暴露坐标。',
         done: g.ending === 'ascend',
         needs: [
           reach('六条路线满级 · ' + done + ' / 18', done === 18, research),

@@ -156,7 +156,12 @@ export function Chronicle({ g }: { g: PublicGame }) {
         　距太阳系 {distance(selected, g.stars[0]).toFixed(1)} 光年
         <p>
           {c.fall
-            ? c.fall.year + ' 年因' + c.fall.cause + '覆灭，进攻方为' + g.stars[c.fall.by].name + '。'
+            ? c.fall.year +
+              ' 年因' +
+              c.fall.cause +
+              '覆灭，进攻方为' +
+              (g.stars[c.fall.by]?.name ?? '织网者') +
+              '。'
             : !c.alive
               ? '迁入旧档前已覆灭。'
               : g.world.full

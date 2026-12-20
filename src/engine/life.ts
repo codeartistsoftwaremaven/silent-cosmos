@@ -10,6 +10,8 @@ export const freshLife = (seed: number) => ({
   rng: seed >>> 0,
   search: searchState(),
   capital: 22,
+  embargo: 0,
+  shelter: undefined as number | undefined,
   budget: 0,
   industry: [0, 0, 0],
   policy: '勘探' as Policy,
@@ -18,7 +20,7 @@ export const freshLife = (seed: number) => ({
   pending: [] as number[],
   territory: {} as Record<number, number>,
   losses: 0,
-  death: null as null | { year: number; cause: '人类远征' | '文明战争'; by: number },
+  death: null as null | { year: number; cause: '人类远征' | '文明战争' | '大过滤器'; by: number },
 })
 export type Life = ReturnType<typeof freshLife>
 export const clocks = () => ({
@@ -101,7 +103,7 @@ export function witness(c: Civil, id: number) {
   if (c.life.witnessed.length >= 3) c.life.policy = '隐遁'
   return true
 }
-export function fall(g: Game, c: Civil, by: number, cause: '人类远征' | '文明战争') {
+export function fall(g: Game, c: Civil, by: number, cause: '人类远征' | '文明战争' | '大过滤器') {
   if (!c.alive) return
   c.alive = false
   c.life.death = { year: g.year, cause, by }
@@ -123,7 +125,10 @@ export function intent(
 ) {
   const l = c.life,
     m = c.mind
-  l.capital = Math.min(120, l.capital + 5 + Object.values(l.territory).reduce((a, b) => a + b, 0))
+  l.capital = Math.min(
+    120,
+    l.capital + (c.trait === '贸易者' ? 7 : 5) + Object.values(l.territory).reduce((a, b) => a + b, 0),
+  )
   const before = l.policy
   const enemies = Object.keys(c.intel)
     .map(Number)
@@ -162,11 +167,11 @@ export function intent(
         ? 1
         : 2
   const research = l.industry[branch] >= 4 ? l.industry.indexOf(Math.min(...l.industry)) : branch
-  const invest = Math.min(l.capital, 2 + Math.floor(3 * m.rationality))
+  const invest = l.embargo > year ? 0 : Math.min(l.capital, 2 + Math.floor(3 * m.rationality))
   l.capital -= invest
-  l.budget += invest + l.industry[2]
+  if (!(l.embargo > year)) l.budget += invest + l.industry[2] + (c.trait === '隐匿者' ? 2 : 0)
   const price = 26 + 6 * l.industry[research]
-  const upgrade = l.budget >= price
+  const upgrade = !(l.embargo > year) && l.budget >= price
   if (upgrade) {
     l.industry[research]++
     c.tech++
@@ -232,9 +237,16 @@ export function pulse(g: Game, c: Civil) {
     send(g, 'strike', c.id, to, c.tech, 0.56, 0, undefined, to)
     record(g, name + '收到侦察回传，向' + g.stars[to].name + '派出猎杀舰队。')
   } else if (order === 'expand')
-    send(g, order, c.id, to, c.tech, Math.min(0.84, 0.44 + 0.06 * c.life.industry[1]))
+    send(
+      g,
+      order,
+      c.id,
+      to,
+      c.tech,
+      Math.min(0.84, (c.trait === '探索者' ? 0.54 : 0.44) + 0.06 * c.life.industry[1]),
+    )
   else if (order === 'war') {
-    send(g, order, c.id, to, c.tech, 0.6, c.life.industry[0])
+    send(g, order, c.id, to, c.tech, 0.6, c.life.industry[0] + (c.trait === '清除者' ? 2 : 0))
     record(
       g,
       name +
@@ -253,6 +265,11 @@ export function retire(g: Game, id: number) {
   w.allies = w.allies.filter((i) => i !== id)
   if (w.allies.length < 3) w.allianceTurns = 0
   g.contacts = g.contacts.filter((i) => i !== id)
+  if (w.era) {
+    w.era.accords = w.era.accords.filter((a) => a.id !== id)
+    for (const a of w.era.appeals)
+      if (!a.pending && !a.outcome && a.from === id) a.outcome = '母星已失联，航线关闭。'
+  }
   delete g.delegates[id]
   w.domain.awaiting = w.domain.awaiting.filter((i) => i !== id)
   delete w.domain.dispatches[id]
@@ -267,7 +284,11 @@ export function receiveLife(g: Game, p: Packet, c?: Civil) {
         g.stats.confirmed.push({ id: p.from, trait: p.signature })
       const old = g.known[p.from]
       const known =
-        !!old?.tech || g.contacts.includes(p.from) || g.world.allies.includes(p.from) || !!g.delegates[p.from]
+        g.world.era.appeals.some((a) => a.from === p.from) ||
+        !!old?.tech ||
+        g.contacts.includes(p.from) ||
+        g.world.allies.includes(p.from) ||
+        !!g.delegates[p.from]
       retire(g, p.from)
       if (!known) return true
       if (old && old.year <= p.sent) g.known[p.from] = { ...old, year: p.sent, tech: 0, origin: '观测' }
@@ -311,7 +332,11 @@ export function receiveLife(g: Game, p: Packet, c?: Civil) {
   learn(c, p)
   if (k === 'war') {
     g.stats.wars++
-    const defense = c.tech + c.life.industry[0] + Math.min(3, Math.floor(c.life.capital / 32))
+    const defense =
+      c.tech +
+      (c.trait === '守望者' ? 2 : 0) +
+      c.life.industry[0] +
+      Math.min(3, Math.floor(c.life.capital / 32))
     const offense = p.tech + Math.min(6, p.threat) + Math.floor(random(c.life) * 4)
     c.life.capital = Math.max(0, c.life.capital - 22)
     c.life.losses++

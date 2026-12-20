@@ -1,3 +1,5 @@
+import { newEra } from './engine/assembly'
+import { vacateHome } from './engine/hunt'
 import { searchState } from './engine/hunt'
 import { detectFronts } from './engine/war'
 import { retire, upgradeLife } from './engine/life'
@@ -150,9 +152,20 @@ export async function load(slot: Slot) {
           return
         }
       }
+      if (g?.version === 9 && g.world && Array.isArray(g.aliens)) {
+        g.world.era = newEra()
+        g.plots ??= []
+        for (const c of g.aliens) if (c.life) c.life.embargo = 0
+        if (g.world.nomad && Array.isArray(g.world.intruders) && Array.isArray(g.world.warnings))
+          vacateHome(g)
+        g.version = 10
+      }
       if (
         g &&
-        (g.version !== 9 ||
+        (g.version !== 10 ||
+          !Array.isArray(g.plots) ||
+          !Array.isArray(g.world?.era?.appeals) ||
+          !Array.isArray(g.world.era.accords) ||
           !g.world?.achievements ||
           !g.world?.blockades ||
           !Array.isArray(g.world?.intruders) ||

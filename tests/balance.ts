@@ -23,8 +23,8 @@ for (const [name, decideTurn] of Object.entries(strategies)) {
   const endings: Record<string, number> = {}
   for (let seed = 1; seed <= 20; seed++) {
     let g = decide(createGame(seed, true), 'ignore')
-    for (let t = 0; t < 60 && !g.ending; t++) {
-      g = advance(decideTurn(g, t))
+    for (let t = 0; g.year < 3000 && !g.ending; t++) {
+      g = advance(g.resumeYear ? g : decideTurn(g, t))
       for (const n of Object.values(g.human)) {
         if (typeof n === 'number' && (n < 0 || !Number.isFinite(n))) throw Error('Invalid resource')
       }

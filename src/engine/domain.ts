@@ -1,3 +1,4 @@
+import { vacateHome } from './hunt'
 import { restriction } from './conflict'
 import { copyGame } from './copy'
 import type { Game, PublicGame, Packet } from './simulation'
@@ -183,6 +184,7 @@ export function domainOrder(game: Game, o: Order2) {
     else if (o.op === 'repair') ship.hull = Math.min(100, ship.hull + 38)
     else if (o.op === 'depart') {
       w.nomad = 1
+      vacateHome(g)
       w.dyson = false
       h.plants = 0
       h.stations = 0
@@ -221,7 +223,11 @@ export function receiveEnvoy(g: Game, p: Packet, c?: Game['aliens'][number]) {
       if (!g.contacts.includes(p.from)) g.contacts.push(p.from)
       g.delegates[p.from] = { trait: p.signature, sent: p.sent }
     }
-    if (p.verdict.broken) g.world.allies = g.world.allies.filter((i) => i !== p.from)
+    if (p.verdict.broken) {
+      g.world.allies = g.world.allies.filter((i) => i !== p.from)
+      g.world.era.accords = g.world.era.accords.filter((a) => a.id !== p.from || a.pending)
+      if (g.world.allies.length < 3) g.world.allianceTurns = 0
+    }
     const old = g.known[p.from]
     if (p.scheme === 'verify' && (!old || old.year <= p.sent))
       g.known[p.from] = { ...old, year: p.sent, tech: p.tech, origin: '核验' }

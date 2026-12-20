@@ -1,3 +1,4 @@
+import { resolve } from '../src/engine/assembly'
 import { domainOrder } from '../src/engine/domain'
 import { prepare, tideResponse } from '../src/engine/defense'
 import { it, expect } from 'vitest'
@@ -10,8 +11,8 @@ function step(g: Game, times: number) {
   for (let i = 0; i < times; i++) g = advance(g)
   return g
 }
-function supply() {
-  const g = start()
+function supply(seed = 702451) {
+  const g = decide(createGame(seed, true), 'ignore')
   Object.assign(g.human, { energy: 5000, matter: 5000, science: 5000 })
   return g
 }
@@ -68,7 +69,8 @@ it('采矿和殖民在船只抵达并回传后生效', () => {
   }
 })
 it('双向通信、技术互换和同盟条约依次完成', () => {
-  let g = supply()
+  // On 702451 the recipient now falls in 2568, before a pact could arrive.
+  let g = supply(1)
   g.human.silent = true
   g.world.levels[4] = 3
   g = step(issue(g, 'signal', 1), 10)
@@ -117,6 +119,7 @@ it('双科技挂机失守，主动避难可寂静存活，终局复盘解密，�
   for (let i = 0; i < 60; i++) {
     if (end.year % 100 === 80)
       end = prepare(end, { from: 0, due: end.year + 20, plan: tideResponse(end.world.domain.forecast.kind) })
+    if (end.world.era.crisis) end = resolve(end, { op: 'shade' })
     end = advance(end)
   }
   expect(end.ending).toBe('survive')

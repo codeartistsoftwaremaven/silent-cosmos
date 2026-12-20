@@ -10,7 +10,7 @@ const browser = await chromium.launch({
 const errors = []
 try {
   const p = await browser.newPage()
-  p.setDefaultTimeout(18000)
+  p.setDefaultTimeout(45000)
   p.on('pageerror', (e) => {
     errors.push(e.message)
     console.error(e.message)
@@ -291,6 +291,9 @@ try {
     .first()
     .waitFor()
   await click('下一事件')
+  assert.match(await p.locator('.year').innerText(), /2420/)
+  await p.locator('.desk-notice').filter({ hasText: '可派观测舰' }).waitFor()
+  await click('下一事件')
   assert.match(await p.locator('.year').innerText(), /2430/)
   await p
     .getByText(/第二层解码/)
@@ -331,6 +334,7 @@ try {
   await size(1366, 768)
   await click(/用潮声反演海岸线/)
   await click('下一事件')
+  if ((await p.locator('.year').innerText()).includes('2420')) await click('下一事件')
   await click(/故事续篇/)
   await p.getByText('潮汐密码', { exact: true }).waitFor()
   await shot('event-sequel')

@@ -1,0 +1,20 @@
+"AppBuild"
+{
+  "AppID" "@APP@"
+  "Desc" "Silent Cosmos @VERSION@ Windows x64"
+  "Preview" "1"
+  "ContentRoot" "content"
+  "BuildOutput" "output"
+  "Depots"
+  {
+    "@DEPOT@"
+    {
+      "FileMapping"
+      {
+        "LocalPath" "*"
+        "DepotPath" "."
+        "Recursive" "1"
+      }
+    }
+  }
+}

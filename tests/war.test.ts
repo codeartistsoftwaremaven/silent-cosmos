@@ -171,7 +171,7 @@ it('格式 6 存档按当前年份开启战局，原有飞行任务仍发自太�
   const restored = (await load('manual'))!
   expect(restored.war).toEqual(startWar(g.seed, g.stars, 2440, true))
   expect(visible(restored).routes[0]).toMatchObject({ from: 0, to: 1 })
-  expect(restored.version).toBe(9)
+  expect(restored.version).toBe(10)
 })
 
 it('高暴露中立港的信号往返后才会收到追击警告，静默和阵营关系会影响追击', () => {

@@ -104,7 +104,8 @@ try {
   await size(1366, 768)
   await seed()
   await click(/暂时忽略/)
-  await pass(25)
+  // Launch early enough to reach self-sufficiency before the filter.
+  await pass(23)
   await press('3')
   await click('文明工程')
   for (let i = 0; i < 3; i++) {
@@ -124,13 +125,14 @@ try {
   await click(/维修船体/)
   await p.locator('.deep-card').evaluate((el) => el.scrollIntoView({ block: 'start' }))
   await shot('ark')
+  await pass(2)
   await press('d')
   const forecast = await p.locator('.wave-report').filter({ hasText: '星际辐射潮' }).innerText()
   await click(
     forecast.includes('磁暴') ? /加固避难所/ : forecast.includes('通信风暴') ? /分布式通信/ : /碎星拦截网/,
   )
   await press('Escape')
-  await pass(7)
+  await pass(5)
   assert.match(await p.locator('h2').innerText(), /流浪星海/)
   assert.deepEqual(errors, [])
   console.log('特使、行星、编组、编年史和方舟通过')

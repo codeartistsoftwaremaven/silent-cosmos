@@ -49,8 +49,9 @@ it('黑匣子有命中与失败两条路径，重载不改变结果，界面不�
     expect(visible(action).decisions).not.toHaveProperty('rng')
     expect(visible(action).decisions).not.toHaveProperty('nextYear')
     await save('manual', action)
-    const end = untilEvent((await load('manual'))!)
-    expect(end).toEqual(untilEvent(action))
+    const stop = untilEvent((await load('manual'))!)
+    expect(stop).toEqual(untilEvent(action))
+    const end = stop.year < 2430 ? untilEvent(stop) : stop
     expect(end.decisions.followup).toBeNull()
     expect(end.decisions.current).toBe(success ? 9 : null)
     expect(end.year).toBe(2430)
@@ -70,10 +71,10 @@ it('存档格式 2 迁移时保留待选项和已承诺的延迟结果', async (
     const legacy = { ...original, version: 2, decisions: { current, followup } }
     await save('manual', legacy as Game)
     const migrated = (await load('manual'))!
-    expect(migrated.version).toBe(9)
+    expect(migrated.version).toBe(10)
     expect(migrated.decisions.current).toBe(current)
     expect(migrated.decisions.followup).toEqual(followup)
-    if (followup) expect(untilEvent(migrated).log[0].text).toContain('第二层解码')
+    if (followup) expect(untilEvent(untilEvent(migrated)).log[0].text).toContain('第二层解码')
   }
 })
 it('方舟只出现流浪事件，条件事件看已知状态，全事件均可触发', () => {

@@ -63,7 +63,8 @@ it('快进只跳过空闲回合，有待处理提案时停留', () => {
   expect(proposal).toEqual(advance(g))
   expect(untilEvent(proposal)).toBe(proposal)
   const chosen = resolveDecision(proposal, 0)
-  expect(untilEvent(chosen)).toEqual(advance(advance(chosen)))
+  expect(untilEvent(chosen)).toEqual(advance(chosen))
+  expect(untilEvent(untilEvent(chosen))).toEqual(advance(advance(chosen)))
 })
 it('探测器抵达后显示回传进度，内容到达前保密', () => {
   let g = decide(createGame(123), 'probe')

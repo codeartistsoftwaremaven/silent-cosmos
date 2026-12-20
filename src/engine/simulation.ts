@@ -1,3 +1,15 @@
+import {
+  adapted,
+  establish,
+  linked,
+  receivePolitics,
+  tickSenate,
+  upkeep,
+  type Message,
+  type Origin,
+  type Plot,
+} from './assembly'
+import { tickFilter, progressAscent } from './filter'
 import { radiate, receiveSearch, finishSearch } from './hunt'
 import { copyGame } from './copy'
 import { retire, seedSignals, frame, freshLife, clocks, receiveLife, type Life, type Frame } from './life'
@@ -55,6 +67,7 @@ type Report = {
 type Intel = Record<number, Report | undefined>
 export type Packet = {
   kind:
+    | 'politics'
     | 'signal'
     | 'leak'
     | 'probe'
@@ -89,6 +102,7 @@ export type Packet = {
     | 'settledAI'
     | 'envoy'
     | 'dispatch'
+  message?: Message
   scheme?: Scheme
   verdict?: {
     sent: number
@@ -124,7 +138,9 @@ export type Civil = {
 export type Entry = { year: number; text: string; level: 'info' | 'alert' | 'good'; target?: number }
 export type Game = {
   world: ReturnType<typeof initCampaign>
-  version: 9
+  version: 10
+  plots: Plot[]
+  resumeYear?: number
   frames: Frame[]
   stats: ReturnType<typeof clocks>
   war: War
@@ -158,6 +174,7 @@ export type Game = {
       | 'planet'
       | 'voyage'
       | 'intrigue'
+      | 'politics'
     )[]
   }
   aliens: Civil[]
@@ -170,7 +187,7 @@ export type Game = {
   ending?: keyof typeof endings
 }
 
-export function createGame(seed: number, full = false): Game {
+export function createGame(seed: number, full = false, origin: Origin = 'earth'): Game {
   const stars = galaxy(seed)
   const state = { rng: seed ^ 1387 }
   const sites = stars.slice(2).filter((s) => distance(s, stars[0]) > 24 && distance(s, stars[0]) < 83)
@@ -199,7 +216,8 @@ export function createGame(seed: number, full = false): Game {
   world.history.push({ year: 2350, text: '天苑四发出数学信标。', level: 'info' })
   const g: Game = {
     world,
-    version: 9,
+    version: 10,
+    plots: [],
     frames: [],
     stats: clocks(),
     war: startWar(seed, stars, 2400, full),
@@ -232,13 +250,18 @@ export function createGame(seed: number, full = false): Game {
     delegates: {},
     log: [{ year: 2400, text: '截获来自天苑四的规律脉冲，信号已航行 50 年。', level: 'alert', target: 1 }],
   }
+  establish(g, origin)
   seedSignals(g)
   g.frames.push(frame(g))
   return g
 }
 const clamp = (n: number) => Math.min(100, Math.max(0, n))
 export const viewRadius = (g: Game) =>
-  18 + g.human.stations * 14 + 10 * g.world.levels[2] + (has(g.world, 'lens') ? 12 : 0)
+  18 +
+  (adapted(g.world, 'echo') ? 12 : 0) +
+  g.human.stations * 14 +
+  10 * g.world.levels[2] +
+  (has(g.world, 'lens') ? 12 : 0)
 export const probeSpeed = speed
 export function production(h: Game['human'], w: Omit<Game['world'], 'history'>) {
   const territory = territoryOutput(w),
@@ -251,7 +274,9 @@ export function production(h: Game['human'], w: Omit<Game['world'], 'history'>) 
     }
   return {
     energy:
-      26 +
+      26 -
+      upkeep(w) +
+      (adapted(w, 'earth') ? 10 : 0) +
       (has(w, 'solar') ? 20 : 0) +
       w.levels[0] * 8 +
       territory.energy +
@@ -262,6 +287,7 @@ export function production(h: Game['human'], w: Omit<Game['world'], 'history'>) 
       Math.floor(h.population / 10),
     matter:
       14 +
+      (adapted(w, 'fleet') ? 8 : 0) +
       (has(w, 'forge') ? 14 : 0) +
       w.levels[5] * 5 +
       territory.matter +
@@ -270,6 +296,8 @@ export function production(h: Game['human'], w: Omit<Game['world'], 'history'>) 
       h.plants * 2,
     science:
       5 +
+      (adapted(w, 'echo') ? 9 : 0) +
+      linked(w, 'labs') * 12 +
       (has(w, 'lab') ? 7 : 0) +
       w.levels[2] * 5 +
       territory.science +
@@ -390,6 +418,8 @@ export function decide(g: Game, choice: 'signal' | 'probe' | 'ignore') {
 // AI receives a historical report only. No current human attributes enter its policy.
 function receive(g: Game, p: Packet) {
   const c = g.aliens.find((a) => a.alive && (a.id === p.to || a.outposts.includes(p.to)))
+  if (p.kind === 'politics') return receivePolitics(g, p, c)
+  if (g.world.nomad && !p.port && (p.kind === 'strike' || p.kind === 'warn')) return
   if (g.world.full && receiveSearch(g, p, c)) return
   if (g.world.full && receiveLife(g, p, c)) return
   if (p.kind === 'envoy' || p.kind === 'dispatch') {
@@ -555,7 +585,7 @@ function economy(g: Game) {
     log(g, '能源短缺，生命维持系统停摆，稳定度 −20。', 'alert')
   } else {
     h.population += h.stability >= 70 ? 2 : 1
-    h.stability = clamp(h.stability + (has(g.world, 'garden') ? 3 : 1))
+    h.stability = clamp(h.stability + Number(adapted(g.world, 'earth')) + (has(g.world, 'garden') ? 3 : 1))
   }
   if (g.world.beacon) h.exposure = 100
   if (!h.silent && h.exposure >= 25) emit(g, [])
@@ -592,10 +622,14 @@ function economy(g: Game) {
 export function advance(game: Game) {
   if (game.ending || game.first) return game
   const g = copyGame(game)
-  radiate(g)
-  economy(g)
+  const end = g.resumeYear ?? g.year + 10
+  if (!g.resumeYear) {
+    radiate(g)
+    economy(g)
+  }
+  delete g.resumeYear
   const previous = game.log.length
-  for (let i = 0; i < 10; i++) {
+  while (g.year < end) {
     g.year++
     const due = g.queue.filter((p) => p.due === g.year)
     g.queue = g.queue.filter((p) => p.due !== g.year)
@@ -604,6 +638,30 @@ export function advance(game: Game) {
     tickWar(g)
     confirmConstruction(g)
     settleSites(g)
+    if (g.world.full) {
+      tickSenate(g)
+      tickFilter(g)
+    }
+    if (
+      g.year < end &&
+      due.some(
+        (p) =>
+          p.kind === 'warn' &&
+          g.world.warnings.some(
+            (w) =>
+              w.from === p.from &&
+              (w.target ?? 0) === (p.port ?? 0) &&
+              w.due > g.year &&
+              w.due <= end &&
+              !w.plan,
+          ),
+      )
+    ) {
+      g.resumeYear = end
+      g.known[0]!.year = g.year
+      g.decisions.current = null
+      return g
+    }
   }
   g.known[0]!.year = g.year
   if (g.world.relics.length && g.world.relics.length < 4 && !hasSite(game) && hasSite(g))
@@ -611,6 +669,7 @@ export function advance(game: Game) {
   if (g.world.full && nextTide(g.year) - g.year <= 20) g.world.achievements.window = true
   const sequel = settleDecision(g)
   evolve(g)
+  if (g.human.stability && g.human.population) progressAscent(g)
   finish(g)
   g.frames.push(frame(g))
   if (!g.ending && g.world.full && nextTide(g.year) - g.year === 10 && !g.world.tidePlan)
@@ -630,7 +689,13 @@ export function untilEvent(game: Game) {
     g = advance(previous)
     const updates = g.log.slice(0, g.log.length - previous.log.length)
     const arrived = previous.queue.some((p) => outbound(p) && p.due <= g.year)
-    if (g.ending || arrived || updates.some((e) => e.level !== 'info' || e.target !== undefined)) break
+    if (
+      g.ending ||
+      g.resumeYear ||
+      arrived ||
+      updates.some((e) => e.level !== 'info' || e.target !== undefined)
+    )
+      break
   }
   return g
 }
@@ -650,6 +715,7 @@ export function visible(g: Game) {
       ...(p.task ? { task: p.task } : {}),
     }))
   const { history, ...world } = g.world
+  if (world.nomad) world.intruders = world.intruders.filter((s) => s.id !== 0)
   const replay = ending
     ? {
         history,
@@ -667,6 +733,7 @@ export function visible(g: Game) {
     : null
   return {
     world,
+    resumeYear: g.resumeYear,
     replay,
     war: publicWar(g),
     decisions: { current: g.decisions.current, followup: g.decisions.followup },

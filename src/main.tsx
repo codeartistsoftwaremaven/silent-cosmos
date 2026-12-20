@@ -1,3 +1,5 @@
+import { Assembly, OriginPicker } from './Assembly'
+import { type Origin, origins } from './engine/assembly'
 import { Chronicle } from './Chronicle'
 import { Worlds } from './DeepSpace'
 import { useEffect, useState } from 'react'
@@ -27,7 +29,8 @@ import {
 } from 'lucide-react'
 import { initialize, useGame } from './store'
 import { Space } from './renderer/Space'
-import { sound } from './audio'
+import { controller } from './controller'
+import { sound, soundtrack } from './audio'
 import { endings } from './engine/simulation'
 import { spectra } from './engine/galaxy'
 import { Hud } from './Hud'
@@ -43,6 +46,7 @@ import './expedition.css'
 import './era.css'
 import './tree.css'
 import './situation.css'
+import './assembly.css'
 
 const freshSeed = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000))
 function Tools() {
@@ -123,7 +127,7 @@ function Menu() {
       </div>
       <div className="edition">
         <b />
-        版本 2.8.0 <span /> 黑暗中的猎手
+        版本 3.2.0 <span /> 群星歧途
       </div>
       <div className="frequency">
         <Wave /> 1420.4 MHz
@@ -134,6 +138,7 @@ function Menu() {
 function Setup() {
   const [seed, setSeed] = useState(freshSeed)
   const [full, setFull] = useState(true)
+  const [origin, setOrigin] = useState<Origin>('earth')
   const { start, slots } = useGame()
   return (
     <>
@@ -155,6 +160,7 @@ function Setup() {
           ? '复原失落航标、建立同盟或飞升。每百年一次的辐射潮将考验你的防线。'
           : '精简试玩。专注观测与通信，让人类延续到 2700 年。'}
       </p>
+      {full && <OriginPicker origin={origin} set={setOrigin} />}
       <label className="line">
         星图种子
         <input
@@ -168,14 +174,14 @@ function Setup() {
         </button>
       </label>
       {slots.auto && <small>新旅程将替换自动存档，手动存档会保留。</small>}
-      <button className="wide" disabled={!seed} onClick={() => start(Number(seed), full)}>
+      <button className="wide" disabled={!seed} onClick={() => start(Number(seed), full, origin)}>
         进入星海 <ArrowRight />
       </button>
     </>
   )
 }
 function SettingsView() {
-  const { volume, quality, settings } = useGame()
+  const { volume, quality, settings, music, toggleMusic } = useGame()
   return (
     <>
       <label className="line">
@@ -189,6 +195,9 @@ function SettingsView() {
         />
         <em>{volume}%</em>
       </label>
+      <button className="row" aria-pressed={music} onClick={toggleMusic}>
+        动态配乐 · 远帆<small>{music ? '开启' : '关闭'}</small>
+      </button>
       <h4>渲染画质</h4>
       <div className="choices">
         {['流畅', '均衡', '精细'].map((x, i) => (
@@ -471,6 +480,7 @@ function Guide() {
 }
 const titles = {
   setup: '新的旅程',
+  assembly: '星际议会',
   relic: '失落航标',
   defense: '行星防线',
   settings: '游戏设置',
@@ -498,6 +508,8 @@ function Overlay() {
   if (!modal && !end) return null
   const content = () => {
     switch (modal) {
+      case 'assembly':
+        return <Assembly g={game!} />
       case 'relic':
         return <Relics />
       case 'defense':
@@ -532,11 +544,11 @@ function Overlay() {
           <>
             <p>《寂静星海》是一款原创单人星际生存策略游戏。每一束光，都来自一个无法确认的过去。</p>
             <p>
-              版本 2.8.0　·　黑暗中的猎手
+              版本 3.2.0　·　群星歧途
               <br />
               实时渲染　Three.js　 /　 图标　Lucide
               <br />
-              原创生成贴图　·　程序合成音效
+              原创生成贴图　·　动态配乐《远帆》
             </p>
           </>
         )
@@ -548,6 +560,13 @@ function Overlay() {
                 <Orbit />
               </div>
               <p>{endings[end][1]}</p>
+              {game.replay?.stats.cause && <p>最后记录　{game.replay.stats.cause}</p>}
+              {game.world.full && (
+                <p>
+                  {origins[game.world.era.origin][0]}　·　接纳 {game.world.era.rescued} 批难民　·　飞升进度{' '}
+                  {game.world.era.ascent?.steps ?? 0}/10
+                </p>
+              )}
               <p>
                 公元 {game.year} 年　·　双向接触 {game.contacts.length}　·　科技 {game.human.tech} 级
               </p>
@@ -559,6 +578,13 @@ function Overlay() {
               <button className="row" onClick={() => open('replay')}>
                 <History />
                 查看宇宙复盘
+              </button>
+              <button
+                className="row"
+                onClick={() => useGame.getState().start(game.seed, game.world.full, game.world.era.origin)}
+              >
+                <RotateCcw />
+                重试同一星图
               </button>
               <button className="row" onClick={home}>
                 <RotateCcw />
@@ -593,7 +619,15 @@ function Overlay() {
   )
 }
 function App() {
-  const { game, quality, message, storageError, modal } = useGame()
+  const { game, quality, message, storageError, modal, music } = useGame()
+  const tense =
+    !!game &&
+    !game.ending &&
+    (game.world.warnings.length > 0 ||
+      (!!game.world.era.crisis && game.world.era.crisis.loss === undefined) ||
+      !!game.world.era.ascent)
+  useEffect(() => soundtrack(music, tense), [music, tense])
+  useEffect(controller, [])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const s = useGame.getState()
@@ -612,6 +646,7 @@ function App() {
       if (s.game && !s.modal && !s.game.ending && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
         if (e.code === 'KeyT') s.tab('all')
         if (e.code === 'KeyR') s.open('relic')
+        if (e.code === 'KeyP' && s.game.world.full) s.open('assembly')
         if (e.code === 'KeyD') s.open('defense')
         if (e.code === 'KeyC') s.tab('bridge')
         if (e.code === 'KeyW' && s.game.world.full) s.battle()

@@ -1,3 +1,4 @@
+import { linked } from './assembly'
 import { copyGame } from './copy'
 import type { Game } from './simulation'
 import { record } from './campaign'
@@ -91,6 +92,7 @@ export function attackLoss(g: View, tech: number, plan?: Plan) {
     106 +
       5 * tech -
       defense -
+      linked(w, 'shield') * 18 -
       7 * h.stations -
       (has(w, 'anchor') ? 16 : 0) -
       (plan === 'decoy'
